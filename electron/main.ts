@@ -21,6 +21,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import { spawn } from 'child_process';
 import { pathToFileURL } from 'url';
+import { HubHandshakeClient } from './services/hubHandshakeClient';
 import { ActivePersonaContext, PersonaManager } from './services/personaManager';
 import { applyGuildPreset } from './services/guildPresetService';
 import { isGuildPresetId } from '../src/shared/guildPresets';
@@ -1721,6 +1722,94 @@ function registerIpcHandlers() {
   ipcMain.handle('studio:friend-notice-dismiss', (_e, siteUrl: string) => {
     personaManager.getActiveContext().db.dismissFriendNotice(String(siteUrl));
     return { ok: true };
+  });
+  // v2 Mutual Friend Handshakes (serverless links + optional Hub blind mailbox)
+  ipcMain.handle(
+    'studio:set-friend-connection-state',
+    (_e, friendIdOrUrl: string, state: 'following' | 'pending_out' | 'pending_in' | 'friend') => {
+      const personaId = personaManager.getActivePersonaId();
+      const updated = personaManager
+        .getActiveContext()
+        .db.setFriendConnectionState(String(friendIdOrUrl), state);
+      noteLocalChange(personaId, 'friend');
+      return updated;
+    }
+  );
+  ipcMain.handle(
+    'studio:friend-handshake-create',
+    (_e, recipientSiteUrl: string, kind: 'request' | 'accept' = 'request', note?: string) => {
+      const personaId = personaManager.getActivePersonaId();
+      const res = personaManager
+        .getActiveContext()
+        .ringService.createFriendHandshake(String(recipientSiteUrl), kind, note);
+      noteLocalChange(personaId, 'friend');
+      return res;
+    }
+  );
+  ipcMain.handle('studio:friend-handshake-review', async (_e, linkOrToken: string) => {
+    return await personaManager.getActiveContext().ringService.reviewFriendHandshake(String(linkOrToken));
+  });
+  ipcMain.handle('studio:friend-handshake-accept', async (_e, linkOrToken: string) => {
+    try {
+      const personaId = personaManager.getActivePersonaId();
+      const res = await personaManager.getActiveContext().ringService.acceptFriendHandshake(String(linkOrToken));
+      noteLocalChange(personaId, 'friend');
+      return { ok: true, ...res };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  });
+  ipcMain.handle(
+    'studio:friend-handshake-hub-send',
+    async (_e, hubUrl: string, recipientSiteUrl: string, kind: 'request' | 'accept' = 'request', note?: string) => {
+      const ctx = personaManager.getActiveContext();
+      const { document, link } = ctx.ringService.createFriendHandshake(String(recipientSiteUrl), kind, note);
+      const client = new HubHandshakeClient(ctx.db);
+      const sent = await client.sendHandshake(String(hubUrl), kind, String(recipientSiteUrl), document);
+      return { ...sent, link, document };
+    }
+  );
+  ipcMain.handle('studio:friend-handshake-hub-sync', async (_e, hubUrl: string) => {
+    const ctx = personaManager.getActiveContext();
+    const client = new HubHandshakeClient(ctx.db);
+    await client.registerMailbox(String(hubUrl), 'anyone');
+    const envelopes = await client.pullEnvelopes(String(hubUrl));
+    const ackIds: number[] = [];
+    let accepted = 0;
+    let pendingRequests = 0;
+    for (const env of envelopes) {
+      if (!env.payload) {
+        ackIds.push(env.id);
+        continue;
+      }
+      try {
+        const token = Buffer.from(JSON.stringify(env.payload), 'utf8').toString('base64url');
+        if (env.kind === 'accept') {
+          await ctx.ringService.acceptFriendHandshake(token);
+          accepted++;
+        } else if (env.kind === 'request') {
+          const review = await ctx.ringService.reviewFriendHandshake(token);
+          if (review.state !== 'blocked') {
+            ctx.db.addOrUpdateFriend({
+              siteUrl: review.sender.siteUrl,
+              displayName: review.sender.displayName,
+              avatarUrl: review.sender.avatarUrl,
+              did: review.sender.did,
+              connectionState: review.state === 'already-friend' ? 'friend' : 'pending_in',
+              x25519PublicKey: review.sender.x25519PublicKey,
+            });
+            pendingRequests++;
+          }
+        }
+        ackIds.push(env.id);
+      } catch {
+        // Leave malformed/unverified envelopes un-acked or skip safely
+      }
+    }
+    if (ackIds.length > 0) {
+      await client.ackEnvelopes(String(hubUrl), ackIds);
+    }
+    return { pulled: envelopes.length, accepted, pendingRequests };
   });
   // Rollback notices: a friend served an older copy of a document than one already verified
   ipcMain.handle('studio:friend-sync-notice-dismiss', (_e, siteUrl: string, doc: string) => {

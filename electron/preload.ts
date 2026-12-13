@@ -169,6 +169,18 @@ contextBridge.exposeInMainWorld('studioApi', {
   reviewFriendNotice: (link: string) => ipcRenderer.invoke('studio:friend-notice-review', link),
   acceptFriendNotice: (link: string) => ipcRenderer.invoke('studio:friend-notice-accept', link),
   dismissFriendNotice: (siteUrl: string) => ipcRenderer.invoke('studio:friend-notice-dismiss', siteUrl),
+  setFriendConnectionState: (friendIdOrUrl: string, state: 'following' | 'pending_out' | 'pending_in' | 'friend') =>
+    ipcRenderer.invoke('studio:set-friend-connection-state', friendIdOrUrl, state),
+  createFriendHandshake: (recipientSiteUrl: string, kind: 'request' | 'accept' = 'request', note?: string) =>
+    ipcRenderer.invoke('studio:friend-handshake-create', recipientSiteUrl, kind, note),
+  reviewFriendHandshake: (linkOrToken: string) =>
+    ipcRenderer.invoke('studio:friend-handshake-review', linkOrToken),
+  acceptFriendHandshake: (linkOrToken: string) =>
+    ipcRenderer.invoke('studio:friend-handshake-accept', linkOrToken),
+  sendHubFriendHandshake: (hubUrl: string, recipientSiteUrl: string, kind: 'request' | 'accept' = 'request', note?: string) =>
+    ipcRenderer.invoke('studio:friend-handshake-hub-send', hubUrl, recipientSiteUrl, kind, note),
+  syncHubFriendHandshakes: (hubUrl: string) =>
+    ipcRenderer.invoke('studio:friend-handshake-hub-sync', hubUrl),
   dismissFriendSyncNotice: (siteUrl: string, doc: string) =>
     ipcRenderer.invoke('studio:friend-sync-notice-dismiss', siteUrl, doc),
   createHostedRing: (input: { name: string; description?: string }) =>
