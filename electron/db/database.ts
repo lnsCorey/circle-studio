@@ -31,6 +31,7 @@ import {
   buildDidDocument,
   canonicalizeJson,
   CompleteSiteBundle,
+  ConnectionState,
   ConnectionsDocument,
   createKeyRotationCertificate,
   createSocialRecoveryPolicy,
@@ -72,6 +73,7 @@ import {
   ProfileTheme,
   SharedItem,
   SharedItemType,
+  ItemAudience,
   ItemEvent,
   ItemEventSchema,
   ItemListing,
@@ -89,6 +91,11 @@ import {
   ProfileThemeSchema,
 } from '../../src/shared/schema';
 import { markdownToPlainText } from '../../src/shared/markdown';
+import {
+  deriveX25519KeyPairFromEd25519,
+  encryptFriendsFeed,
+  FriendsFeedEnvelope,
+} from '../../src/shared/friendsCrypto';
 import {
   isAvailable as isKeyCipherAvailable,
   isEncryptedKey,
@@ -752,6 +759,8 @@ export interface NetworkFeedEntry {
   /** Album rows: the newest photo's createdAt (or the album's, if it's empty). */
   createdAt: string;
   verifiedSignature: boolean;
+  /** 'public' (default) or 'friends' (decrypted from a mutual friend's /api/friends-feed.enc.json). */
+  audience?: ItemAudience;
   /** Photo rows: the canonical URL of the album they belong to. Photo rows aren't in the main feed. */
   albumUrl?: string;
   /** Album rows: how many photos the album has. */
@@ -905,6 +914,7 @@ function mapNetworkFeedRow(r: Record<string, unknown>): NetworkFeedEntry {
     tags: JSON.parse(String(r.tags_json || '[]')),
     createdAt: String(r.created_at),
     verifiedSignature: Boolean(r.verified_signature),
+    audience: (r.audience === 'friends' ? 'friends' : 'public') as ItemAudience,
     ...(albumUrl ? { albumUrl } : {}),
     ...(entryType === 'album'
       ? {
@@ -1669,6 +1679,16 @@ export class StudioDatabase {
     addColumns('friends', [
       ['last_published_at', 'TEXT'],
       ['is_agent', 'INTEGER NOT NULL DEFAULT 0'],
+      ['connection_state', "TEXT NOT NULL DEFAULT 'following'"],
+      ['x25519_public_key', "TEXT NOT NULL DEFAULT ''"],
+      ['handshake_accepted_at', 'TEXT'],
+    ]);
+    addColumns('items', [['audience', "TEXT NOT NULL DEFAULT 'public'"]]);
+    addColumns('network_feed', [['audience', "TEXT NOT NULL DEFAULT 'public'"]]);
+    addColumns('friend_notices', [
+      ['x25519_public_key', "TEXT NOT NULL DEFAULT ''"],
+      ['note', "TEXT NOT NULL DEFAULT ''"],
+      ['nonce', "TEXT NOT NULL DEFAULT ''"],
     ]);
     addColumns('profile', [['is_agent', 'INTEGER NOT NULL DEFAULT 0']]);
 
@@ -4438,6 +4458,7 @@ export class StudioDatabase {
         id,
         canonicalUrl,
         type: itemType,
+        audience: (r.audience === 'friends' ? 'friends' : 'public') as ItemAudience,
         title: String(r.title),
         targetUrl,
         targetAuthorUrl: r.target_author_url ? String(r.target_author_url) : undefined,
@@ -4469,6 +4490,7 @@ export class StudioDatabase {
 
   public createItem(input: {
     type: SharedItemType;
+    audience?: ItemAudience;
     title?: string;
     targetUrl?: string;
     targetAuthorUrl?: string;
@@ -4498,16 +4520,18 @@ export class StudioDatabase {
     const resolvedTitle = defaultItemTitle(input.type, input.title, input.commentary, input.targetAuthorName);
     const postSlug = input.type === 'post' ? buildPostSlug(id, resolvedTitle) : null;
 
+    const resolvedAudience: ItemAudience = input.audience === 'friends' ? 'friends' : 'public';
     this.db
       .prepare(
         `INSERT INTO items (
-          id, type, title, target_url, target_author_url, target_author_name,
+          id, type, audience, title, target_url, target_author_url, target_author_name,
           via_url, category, commentary, media_url, rating, tags_json, created_at, event_json, listing_json, vouch_json, slug
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         id,
         input.type,
+        resolvedAudience,
         resolvedTitle,
         resolvedTargetUrl,
         input.targetAuthorUrl || '',
@@ -4535,6 +4559,7 @@ export class StudioDatabase {
   public updateItem(
     itemId: string,
     updates: {
+      audience?: ItemAudience;
       title?: string;
       targetUrl?: string;
       targetAuthorUrl?: string;
@@ -4574,12 +4599,15 @@ export class StudioDatabase {
     const rating =
       updates.rating === undefined ? current.rating ?? null : updates.rating === null ? null : Math.min(5, Math.max(1, Math.round(updates.rating)));
     const tags = updates.tags === undefined ? current.tags : updates.tags.map((t) => t.trim()).filter(Boolean);
+    const audience: ItemAudience =
+      updates.audience === undefined ? (current.audience || 'public') : updates.audience === 'friends' ? 'friends' : 'public';
     this.db
       .prepare(
-        `UPDATE items SET title = ?, target_url = ?, target_author_url = ?, target_author_name = ?, category = ?,
+        `UPDATE items SET audience = ?, title = ?, target_url = ?, target_author_url = ?, target_author_name = ?, category = ?,
           commentary = ?, media_url = ?, rating = ?, tags_json = ?, updated_at = ?, event_json = ?, listing_json = ?, vouch_json = ? WHERE id = ?`
       )
       .run(
+        audience,
         title,
         targetUrl,
         text(updates.targetAuthorUrl, current.targetAuthorUrl || ''),
@@ -4611,9 +4639,10 @@ export class StudioDatabase {
 
   /** One friend by site URL, without reading the whole list (sync does this for every friend). */
   public getFriendBySiteUrl(siteUrl: string): FriendConnection | undefined {
-    const row = this.db.prepare('SELECT * FROM friends WHERE site_url = ?').get(normalizeSiteUrl(siteUrl)) as
-      | Record<string, unknown>
-      | undefined;
+    const normalized = normalizeSiteUrl(siteUrl);
+    const row = this.db
+      .prepare('SELECT * FROM friends WHERE site_url = ? OR LOWER(site_url) = LOWER(?) LIMIT 1')
+      .get(normalized, normalized) as Record<string, unknown> | undefined;
     return row ? this.rowToFriend(row) : undefined;
   }
 
@@ -4633,6 +4662,15 @@ export class StudioDatabase {
       bio: String(r.bio || ''),
       relationship: JSON.parse(String(r.relationship_json || '["friend"]')),
       visibility: (r.visibility === 'public' ? 'public' : 'private') as FriendVisibility,
+      connectionState: (
+        r.connection_state === 'friend' ||
+        r.connection_state === 'pending_out' ||
+        r.connection_state === 'pending_in'
+          ? r.connection_state
+          : 'following'
+      ) as ConnectionState,
+      ...(r.x25519_public_key ? { x25519PublicKey: String(r.x25519_public_key) } : {}),
+      ...(r.handshake_accepted_at ? { handshakeAcceptedAt: String(r.handshake_accepted_at) } : {}),
       inCircle: Number(r.in_circle || 0) === 1,
       ...(Number(r.is_agent || 0) === 1 ? { isAgent: true } : {}),
       pinnedPublicKeyPem: r.pinned_public_key_pem ? String(r.pinned_public_key_pem) : undefined,
@@ -4676,14 +4714,19 @@ export class StudioDatabase {
     lastPublishedAt?: string;
     /** Set by the crawler from the verified profile.isAgent flag. */
     isAgent?: boolean;
+    /** Local connection state ('following' | 'pending_out' | 'pending_in' | 'friend'). */
+    connectionState?: ConnectionState;
+    /** Pinned X25519 keyAgreement public key (base64url) from verified did.json or handshake. */
+    x25519PublicKey?: string;
+    handshakeAcceptedAt?: string;
   }): FriendConnection {
     const normalizedUrl = normalizeSiteUrl(input.siteUrl);
     const did = input.did || siteUrlToDidWeb(normalizedUrl);
     const now = new Date().toISOString();
 
     const existing = this.db
-      .prepare('SELECT id FROM friends WHERE site_url = ?')
-      .get(normalizedUrl) as { id: string } | undefined;
+      .prepare('SELECT id FROM friends WHERE site_url = ? OR LOWER(site_url) = LOWER(?) LIMIT 1')
+      .get(normalizedUrl, normalizedUrl) as { id: string } | undefined;
 
     if (existing) {
       this.db
@@ -4700,7 +4743,10 @@ export class StudioDatabase {
             key_status = COALESCE(?, key_status),
             last_crawled_at = COALESCE(?, last_crawled_at),
             last_published_at = COALESCE(?, last_published_at),
-            is_agent = COALESCE(?, is_agent)
+            is_agent = COALESCE(?, is_agent),
+            connection_state = COALESCE(?, connection_state),
+            x25519_public_key = COALESCE(NULLIF(?, ''), x25519_public_key),
+            handshake_accepted_at = COALESCE(?, handshake_accepted_at)
           WHERE id = ?`
         )
         .run(
@@ -4716,6 +4762,9 @@ export class StudioDatabase {
           input.lastCrawledAt ?? null,
           input.lastPublishedAt ?? null,
           input.isAgent !== undefined ? (input.isAgent ? 1 : 0) : null,
+          input.connectionState ?? null,
+          input.x25519PublicKey || '',
+          input.handshakeAcceptedAt ?? null,
           existing.id
         );
       return this.getFriendById(existing.id)!;
@@ -4724,8 +4773,8 @@ export class StudioDatabase {
     const id = `friend-${crypto.randomBytes(4).toString('hex')}`;
     this.db
       .prepare(
-        `INSERT INTO friends (id, site_url, did, display_name, handle, avatar_url, bio, relationship_json, visibility, pinned_public_key_pem, key_status, last_crawled_at, last_published_at, is_agent, added_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO friends (id, site_url, did, display_name, handle, avatar_url, bio, relationship_json, visibility, pinned_public_key_pem, key_status, last_crawled_at, last_published_at, is_agent, connection_state, x25519_public_key, handshake_accepted_at, added_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         id,
@@ -4742,6 +4791,9 @@ export class StudioDatabase {
         input.lastCrawledAt ?? null,
         input.lastPublishedAt ?? null,
         input.isAgent ? 1 : 0,
+        input.connectionState || 'following',
+        input.x25519PublicKey || '',
+        input.handshakeAcceptedAt ?? null,
         now
       );
     this.db.prepare('DELETE FROM friend_notices WHERE site_url = ?').run(normalizedUrl);
@@ -4763,8 +4815,8 @@ export class StudioDatabase {
   ): FriendConnection | null {
     const normalizedUrl = normalizeSiteUrl(siteUrl);
     const existing = this.db
-      .prepare('SELECT id FROM friends WHERE site_url = ?')
-      .get(normalizedUrl) as { id: string } | undefined;
+      .prepare('SELECT id FROM friends WHERE site_url = ? OR LOWER(site_url) = LOWER(?) LIMIT 1')
+      .get(normalizedUrl, normalizedUrl) as { id: string } | undefined;
     if (!existing) return null;
     this.db
       .prepare(
@@ -4795,6 +4847,32 @@ export class StudioDatabase {
       .prepare('UPDATE friends SET in_circle = ? WHERE id = ?')
       .run(inCircle ? 1 : 0, friendId);
     return this.getFriends().find((f) => f.id === friendId);
+  }
+
+  public setFriendConnectionState(
+    friendIdOrUrl: string,
+    connectionState: ConnectionState,
+    x25519PublicKey?: string
+  ): FriendConnection | undefined {
+    const byId = this.getFriendById(friendIdOrUrl);
+    const target = byId || (friendIdOrUrl.startsWith('http') ? this.getFriendBySiteUrl(friendIdOrUrl) : undefined);
+    if (!target) return undefined;
+    const acceptedAt = connectionState === 'friend' ? target.handshakeAcceptedAt || new Date().toISOString() : null;
+    this.db
+      .prepare(
+        `UPDATE friends
+         SET connection_state = ?,
+             x25519_public_key = COALESCE(NULLIF(?, ''), x25519_public_key),
+             handshake_accepted_at = COALESCE(?, handshake_accepted_at)
+         WHERE id = ?`
+      )
+      .run(connectionState, x25519PublicKey || '', acceptedAt, target.id);
+    return this.getFriendById(target.id);
+  }
+
+  public getX25519Keys(): { publicKeyPem: string; privateKeyPem: string; publicKeyBase64Url: string } {
+    const { privateKeyPem } = this.getKeys();
+    return deriveX25519KeyPairFromEd25519(privateKeyPem);
   }
 
   /**
@@ -7238,8 +7316,8 @@ export class StudioDatabase {
           id, friend_site_url, friend_name, friend_avatar_url, friend_did,
           entry_type, title, canonical_url, target_url, commentary,
           media_url, tags_json, created_at, verified_signature,
-          album_url, photo_count, new_count, peek_json
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          album_url, photo_count, new_count, peek_json, audience
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(friend_site_url, canonical_url) DO UPDATE SET
           friend_name = excluded.friend_name,
           friend_avatar_url = excluded.friend_avatar_url,
@@ -7255,7 +7333,8 @@ export class StudioDatabase {
           album_url = excluded.album_url,
           photo_count = excluded.photo_count,
           new_count = excluded.new_count,
-          peek_json = excluded.peek_json
+          peek_json = excluded.peek_json,
+          audience = excluded.audience
         WHERE excluded.verified_signature = 1 OR network_feed.verified_signature = 0`
       )
       .run(
@@ -7276,7 +7355,8 @@ export class StudioDatabase {
         entry.albumUrl || '',
         entry.photoCount || 0,
         entry.newCount || 0,
-        JSON.stringify(entry.peekUrls || [])
+        JSON.stringify(entry.peekUrls || []),
+        entry.audience === 'friends' ? 'friends' : 'public'
       );
   }
 
@@ -7302,13 +7382,18 @@ export class StudioDatabase {
 
     const keyRotations = this.getKeyRotations();
     const recoveryPolicy = this.getSocialRecoveryPolicy() ?? undefined;
+    const x25519KeyAgreement = deriveX25519KeyPairFromEd25519(privateKeyPem);
     const didDocument = buildDidDocument(
       siteUrl,
       publicKeyPem,
       rawProfile.atprotoHandle || rawProfile.handle,
       publishSettings?.atprotoPdsUrl,
       keyRotations,
-      recoveryPolicy
+      recoveryPolicy,
+      {
+        publicKeyPem: x25519KeyAgreement.publicKeyPem,
+        publicKeyBase64Url: x25519KeyAgreement.publicKeyBase64Url,
+      }
     );
 
     const fallbackBase = (publishSettings?.fallbackRelayUrl || '').trim().replace(/\/+$/, '');
@@ -7357,7 +7442,10 @@ export class StudioDatabase {
     };
     const albums = signStable('albums', albumsUnsigned);
 
-    const rawItems = this.getItems();
+    const allItems = this.getItems();
+    // Strictly keep Friends-Only items out of public items.json, public HTML, and public archives.
+    const rawItems = allItems.filter((item) => item.audience !== 'friends');
+    const friendsOnlyItems = allItems.filter((item) => item.audience === 'friends');
     const exportedItems: SharedItem[] = publishSettings?.redactItemSourceAuthors
       ? rawItems.map((item) => ({
           ...item,
@@ -7366,6 +7454,23 @@ export class StudioDatabase {
           viaUrl: undefined,
         }))
       : rawItems;
+
+    // Build encrypted Friends-Only static envelope when private posts exist and mutual friends have pinned X25519 keys
+    let friendsFeedEnvelope: FriendsFeedEnvelope | undefined;
+    if (friendsOnlyItems.length > 0) {
+      const recipientX25519Keys = this.getFriends()
+        .filter((f) => f.connectionState === 'friend' && f.x25519PublicKey)
+        .map((f) => f.x25519PublicKey!);
+      if (recipientX25519Keys.length > 0) {
+        friendsFeedEnvelope = encryptFriendsFeed({
+          did,
+          siteUrl,
+          ed25519PrivateKeyPem: privateKeyPem,
+          recipientX25519Keys,
+          payload: { items: friendsOnlyItems },
+        });
+      }
+    }
 
     const { recent, archived } = options.publish
       ? splitItemsForPublishing(exportedItems, Date.now())
@@ -7457,6 +7562,7 @@ export class StudioDatabase {
         albums: '/api/albums.json',
         items: '/api/items.json',
         connections: '/api/connections.json',
+        ...(friendsFeedEnvelope ? { friendsFeed: '/api/friends-feed.enc.json' } : {}),
       },
       stats: {
         albumCount: albumList.length,
@@ -7471,6 +7577,9 @@ export class StudioDatabase {
         albums: { sha256: documentFingerprint(albums) },
         items: { sha256: documentFingerprint(items) },
         connections: { sha256: documentFingerprint(connections) },
+        ...(friendsFeedEnvelope
+          ? { friendsFeed: { sha256: documentFingerprint(friendsFeedEnvelope as unknown as Record<string, unknown>) } }
+          : {}),
       },
       ...(keyRotations.length > 0 ? { keyRotations } : {}),
     };
@@ -7484,6 +7593,7 @@ export class StudioDatabase {
       items,
       connections,
       ...(options.publish ? { archives } : {}),
+      ...(friendsFeedEnvelope ? { friendsFeed: friendsFeedEnvelope as unknown as Record<string, unknown> } : {}),
     };
   }
 

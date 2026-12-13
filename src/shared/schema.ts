@@ -118,6 +118,19 @@ export const DidDocumentSchema = z.object({
       publicKeyPem: z.string().optional(),
     })
   ),
+  keyAgreement: z
+    .array(
+      z.object({
+        id: z.string(),
+        type: z.string(),
+        controller: z.string(),
+        publicKeyMultibase: z.string().optional(),
+        publicKeyPem: z.string().optional(),
+        publicKeyBase64Url: z.string().optional(),
+      })
+    )
+    .optional()
+    .catch(undefined),
   service: z.array(
     z.object({
       id: z.string(),
@@ -145,6 +158,7 @@ export const WebringManifestSchema = z.object({
     albums: z.string().default('/api/albums.json'),
     items: z.string().default('/api/items.json'),
     connections: z.string().default('/api/connections.json'),
+    friendsFeed: z.string().optional(),
   }),
   stats: z.object({
     albumCount: z.number(),
@@ -672,10 +686,15 @@ export const ItemVouchSchema = z
   });
 export type ItemVouch = z.infer<typeof ItemVouchSchema>;
 
+export const ItemAudienceSchema = z.enum(['public', 'friends']);
+export type ItemAudience = z.infer<typeof ItemAudienceSchema>;
+
 export const SharedItemSchema = z.object({
   id: z.string(),
   canonicalUrl: z.string(), // e.g., https://alice.example/api/items.json#item-456
   type: SharedItemTypeSchema,
+  /** 'public' (default) appears on the public static site; 'friends' is encrypted into /api/friends-feed.enc.json for mutual friends only. */
+  audience: ItemAudienceSchema.default('public').optional().catch('public'),
   title: z.string(),
   targetUrl: z.string(),    // Indexed target URL (a friend's photo/item URL, or any website)
   targetAuthorUrl: z.string().optional(),
@@ -759,6 +778,9 @@ export type ModerationAction = z.infer<typeof ModerationActionSchema>;
 export const FriendKeyStatusSchema = z.enum(['unverified', 'pinned', 'changed']);
 export type FriendKeyStatus = z.infer<typeof FriendKeyStatusSchema>;
 
+export const ConnectionStateSchema = z.enum(['following', 'pending_out', 'pending_in', 'friend']);
+export type ConnectionState = z.infer<typeof ConnectionStateSchema>;
+
 export const FriendConnectionSchema = z.object({
   id: z.string(),
   siteUrl: z.string(),
@@ -769,6 +791,12 @@ export const FriendConnectionSchema = z.object({
   bio: z.string().default(''),
   relationship: z.array(z.string()).default(['friend']), // XFN-inspired: 'friend', 'met', 'kin', 'muse', 'colleague'
   visibility: FriendVisibilitySchema.default('private').optional(),
+  /** Local only: one-way 'following', pending handshake, or mutual 'friend'. */
+  connectionState: ConnectionStateSchema.default('following').optional(),
+  /** Local only: pinned X25519 keyAgreement public key (base64url) for Friends-Only E2EE. */
+  x25519PublicKey: z.string().optional(),
+  /** Local only: ISO timestamp when mutual friend handshake completed. */
+  handshakeAcceptedAt: z.string().optional(),
   /** True when this friend is part of "Your Circle" (inner circle directory & Neighborhood Feed filter). */
   inCircle: z.boolean().default(false).optional(),
   /** True when this friend's verified profile.json has isAgent: true. */
@@ -980,6 +1008,64 @@ export function parseFriendNoticeUri(uriOrToken: string): string | null {
 }
 
 /**
+ * v2 mutual Friend Handshake document (request or accept), signed with sender's Ed25519 key
+ * and carrying the sender's X25519 keyAgreement public key for Friends-Only E2EE feeds.
+ */
+export const FriendHandshakeSchema = z.object({
+  type: z.enum(['webring-friend-request', 'webring-friend-accept']),
+  version: z.literal(2),
+  nonce: z.string().min(8).max(128),
+  senderSiteUrl: z.string(),
+  senderDid: z.string(),
+  senderDisplayName: z.string().max(120),
+  senderAvatarUrl: z.string().max(2048).optional(),
+  senderX25519PublicKey: z.string().min(32).max(256),
+  recipientSiteUrl: z.string(),
+  recipientDid: z.string(),
+  note: z.string().max(280).optional(),
+  createdAt: z.string(),
+  expiresAt: z.string(),
+  proof: SignatureProofSchema.optional(),
+});
+export type FriendHandshakeDocument = z.infer<typeof FriendHandshakeSchema>;
+
+export function encodeFriendHandshakeToken(doc: FriendHandshakeDocument): string {
+  return Buffer.from(JSON.stringify(doc), 'utf8').toString('base64url');
+}
+
+export function decodeFriendHandshakeToken(token: string): FriendHandshakeDocument {
+  const raw = JSON.parse(Buffer.from(token.trim(), 'base64url').toString('utf8'));
+  return FriendHandshakeSchema.parse(raw);
+}
+
+export function buildFriendHandshakeUri(doc: FriendHandshakeDocument): string {
+  const action = doc.type === 'webring-friend-accept' ? 'friend-accept' : 'friend-request';
+  return `webring://${action}?token=${encodeURIComponent(encodeFriendHandshakeToken(doc))}`;
+}
+
+export function parseFriendHandshakeUri(uriOrToken: string): string | null {
+  const trimmed = uriOrToken.trim();
+  if (!trimmed.startsWith('webring:')) return trimmed || null;
+  try {
+    const parsed = new URL(trimmed);
+    const hostOrPath = parsed.hostname || parsed.pathname.replace(/^\/+/, '');
+    if (hostOrPath !== 'friend-request' && hostOrPath !== 'friend-accept') {
+      return null;
+    }
+    return parsed.searchParams.get('token');
+  } catch {
+    return null;
+  }
+}
+
+export function extractX25519KeyFromDidDocument(didDoc: DidDocument): string | undefined {
+  const entries = didDoc.keyAgreement;
+  if (!entries || entries.length === 0) return undefined;
+  const entry = entries.find((e) => e.publicKeyBase64Url || e.publicKeyPem);
+  return entry?.publicKeyBase64Url || entry?.publicKeyPem || undefined;
+}
+
+/**
  * Prev / next neighbours for `siteUrl` among members in rotation. Returns nothing for a site
  * that isn't a member (no more "prev = last, next = first" for outsiders).
  */
@@ -1030,6 +1116,8 @@ export interface CompleteSiteBundle {
   connections: ConnectionsDocument;
   /** Published bundles only: signed monthly archives of items older than the recent window. */
   archives?: Array<{ path: string; doc: ItemsDocument }>;
+  /** Optional Ed25519-signed, X25519+AES-256-GCM encrypted feed for mutual Friends only (/api/friends-feed.enc.json). */
+  friendsFeed?: Record<string, unknown>;
 }
 
 /**
@@ -1157,7 +1245,13 @@ export function normalizeSiteUrl(rawUrl: string): string {
   const trimmed = rawUrl.trim();
   if (!trimmed) return PLACEHOLDER_SITE_URL;
   const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
-  return withProto.replace(/\/+$/, '');
+  try {
+    const parsed = new URL(withProto);
+    const pathname = parsed.pathname.replace(/\/+$/, '');
+    return `${parsed.protocol.toLowerCase()}//${parsed.host.toLowerCase()}${pathname}`;
+  } catch {
+    return withProto.replace(/\/+$/, '');
+  }
 }
 
 /**
@@ -1653,7 +1747,8 @@ export function buildDidDocument(
   handle?: string,
   atprotoPdsUrl?: string,
   keyRotations?: KeyRotationEntry[],
-  recoveryPolicy?: SocialRecoveryPolicy
+  recoveryPolicy?: SocialRecoveryPolicy,
+  x25519KeyAgreement?: { publicKeyPem: string; publicKeyBase64Url: string }
 ): DidDocument {
   const normalizedUrl = normalizeSiteUrl(siteUrl);
   const did = siteUrlToDidWeb(normalizedUrl);
@@ -1689,6 +1784,19 @@ export function buildDidDocument(
         publicKeyPem,
       },
     ],
+    ...(x25519KeyAgreement
+      ? {
+          keyAgreement: [
+            {
+              id: `${did}#key-agreement-1`,
+              type: 'X25519KeyAgreementKey2020',
+              controller: did,
+              publicKeyPem: x25519KeyAgreement.publicKeyPem,
+              publicKeyBase64Url: x25519KeyAgreement.publicKeyBase64Url,
+            },
+          ],
+        }
+      : {}),
     service: services,
     ...(recoveryPolicy ? { recoveryPolicy } : {}),
     ...(keyRotations && keyRotations.length > 0 ? { keyRotations } : {}),

@@ -78,6 +78,29 @@ export function SafetyControlsHelp() {
           }
         />
 
+        <Entry
+          title="Following vs. Mutual Friends & 🔒 Friends-Only Encrypted Posts"
+          tone="text-emerald-300"
+          protects={
+            <>
+              Strangers silently adding your public URL and reading private posts. Public profile pages and{' '}
+              <code>/api/items.json</code> are readable by anyone, while <strong>🔒 Friends-Only</strong> posts are
+              end-to-end encrypted (<code>X25519 + AES-256-GCM</code>) into <code>/api/friends-feed.enc.json</code>{' '}
+              using blinded recipient tags so only your <strong>Mutual Friends</strong> can decrypt them.
+            </>
+          }
+          todo={
+            <>
+              Adding a site starts as one-way <strong>Following</strong>. Click <strong>Request Friend</strong> to
+              generate a signed <code>webring://friend-request</code> link, send it to your friend, and have them paste
+              it into <strong>Friends &amp; Your Circle → Accept Handshake</strong> (and send back their signed{' '}
+              <code>webring://friend-accept</code> link). Once both sides show{' '}
+              <strong>🤝 Mutual Friend · E2EE Ready</strong>, choose <strong>🔒 Friends Only</strong> in the Post
+              Composer. Removing a friend rotates the encryption key on your next publish so they can&apos;t read future
+              private posts.
+            </>
+          }
+        />
         <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-400 pt-2">AI agents (MCP)</h4>
         <Entry
           title="Read-only mode and “Allow agents to read private data”"

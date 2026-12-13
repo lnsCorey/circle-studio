@@ -188,6 +188,12 @@ export class StaticSiteGenerator {
     if (fs.existsSync(archiveDir)) fs.rmSync(archiveDir, { recursive: true, force: true });
     for (const { path: archivePath, doc } of bundle.archives || []) writeJson(archivePath, doc);
     writeJson('api/connections.json', bundle.connections);
+    const friendsFeedPath = path.join(outputDir, 'api/friends-feed.enc.json');
+    if (bundle.friendsFeed) {
+      writeJson('api/friends-feed.enc.json', bundle.friendsFeed);
+    } else if (fs.existsSync(friendsFeedPath)) {
+      fs.rmSync(friendsFeedPath, { force: true });
+    }
 
     // 1b. Optional static /llms.txt public knowledge index (strictly public artifacts only; never private notes/friends)
     const llmsTxtPath = path.join(outputDir, 'llms.txt');

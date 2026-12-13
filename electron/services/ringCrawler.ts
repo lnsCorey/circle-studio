@@ -13,6 +13,7 @@ import {
   ConnectionsDocumentSchema,
   DidDocumentSchema,
   documentFingerprint,
+  extractX25519KeyFromDidDocument,
   FriendKeyStatus,
   isUrlWithinSite,
   ItemsDocumentSchema,
@@ -20,10 +21,16 @@ import {
   ManifestDocumentKey,
   normalizeSiteUrl,
   ProfileDocumentSchema,
+  SharedItemSchema,
   siteUrlToDidWeb,
   verifyDocumentSignature,
   WebringManifestSchema,
 } from '../../src/shared/schema';
+import {
+  decryptFriendsFeed,
+  FriendsFeedEnvelope,
+  normalizeX25519PublicKey,
+} from '../../src/shared/friendsCrypto';
 import {
   guardedLookup,
   isPrivateNetworkAddress,
@@ -591,6 +598,7 @@ export class RingCrawler {
 
       // Fetch DID document for public key signature verification
       let fetchedPublicKeyPem = '';
+      let fetchedX25519Key = '';
       let didKeyRotations: KeyRotationEntry[] | undefined = manifest.keyRotations;
       let didFetch: SavedCopyFetch | null = null;
       try {
@@ -598,6 +606,14 @@ export class RingCrawler {
         const didDoc = DidDocumentSchema.parse(didFetch.json);
         if (didDoc.id === expectedDid) {
           fetchedPublicKeyPem = didDoc.verificationMethod[0]?.publicKeyPem || '';
+          const rawX25519 = extractX25519KeyFromDidDocument(didDoc);
+          if (rawX25519) {
+            try {
+              fetchedX25519Key = normalizeX25519PublicKey(rawX25519);
+            } catch {
+              fetchedX25519Key = '';
+            }
+          }
           if (didDoc.keyRotations && didDoc.keyRotations.length > 0) {
             didKeyRotations = didDoc.keyRotations;
           }
@@ -716,6 +732,7 @@ export class RingCrawler {
           lastCrawledAt: crawledAt,
           lastPublishedAt: manifest.updatedAt,
           isAgent: Boolean(profile.isAgent),
+          ...(fetchedX25519Key ? { x25519PublicKey: fetchedX25519Key } : {}),
         });
         if (!fetchBaseOverride && Array.isArray(profile.mirrorUrls)) {
           this.db.setFriendMirrorUrls(normalizedFriendUrl, profile.mirrorUrls);
@@ -1048,16 +1065,69 @@ export class RingCrawler {
           throw new UnchangedDocument();
         }
         if (connectionsVerified && manifestCurrent) {
-          this.db.setFriendListsMe(
-            normalizedFriendUrl,
-            connections.friends.some((f) => normalizeSiteUrl(f.siteUrl) === mySiteUrl)
-          );
+          const listsMe = connections.friends.some((f) => normalizeSiteUrl(f.siteUrl) === mySiteUrl);
+          this.db.setFriendListsMe(normalizedFriendUrl, listsMe);
+          const refreshedFriend = this.db.getFriendBySiteUrl(normalizedFriendUrl);
+          if (listsMe && refreshedFriend && refreshedFriend.connectionState === 'pending_out') {
+            this.db.setFriendConnectionState(normalizedFriendUrl, 'friend', fetchedX25519Key || undefined);
+          }
           rememberValidators(connectionsFetch);
           recordVerifiedDate(connectionsFetch.url, connections.updatedAt);
         }
       } catch (err) {
         // Optional: missing, unchanged or unverifiable leaves "Mutual" as it was
         noteDocumentError('connections.json', err);
+      }
+
+      // Encrypted Friends-Only static feed (/api/friends-feed.enc.json): only fetched & decrypted for mutual Friends.
+      try {
+        const currentFriendRow = this.db.getFriendBySiteUrl(normalizedFriendUrl);
+        if (
+          !keyChangedWarning &&
+          manifest.endpoints.friendsFeed &&
+          effectiveVerifyKeyPem &&
+          currentFriendRow?.connectionState === 'friend'
+        ) {
+          const ffFetch = await fetchDocument(manifest.endpoints.friendsFeed, listedFingerprint('friendsFeed'));
+          if (!ffFetch.notModified && ffFetch.json && typeof ffFetch.json === 'object') {
+            const myX25519 = this.db.getX25519Keys();
+            const decrypted = decryptFriendsFeed({
+              envelope: ffFetch.json as FriendsFeedEnvelope,
+              expectedDid: manifest.did,
+              expectedSiteUrl: normalizedFriendUrl,
+              authorPinnedEd25519PublicKeyPem: effectiveVerifyKeyPem,
+              recipientX25519PrivateKeyPem: myX25519.privateKeyPem,
+            });
+            if (decrypted && Array.isArray(decrypted.items)) {
+              for (const rawItem of decrypted.items) {
+                const parsedItem = SharedItemSchema.safeParse(rawItem);
+                if (!parsedItem.success) continue;
+                const item = parsedItem.data;
+                if (!isUrlWithinSite(item.canonicalUrl, normalizedFriendUrl)) continue;
+                this.db.upsertNetworkFeedEntry({
+                  friendSiteUrl: normalizedFriendUrl,
+                  friendName: profile.displayName,
+                  friendAvatarUrl: resolvedFriendAvatarUrl,
+                  friendDid: manifest.did,
+                  entryType: item.type,
+                  title: item.title,
+                  canonicalUrl: item.canonicalUrl,
+                  targetUrl: item.targetUrl,
+                  commentary: item.commentary,
+                  mediaUrl: item.mediaUrl,
+                  tags: item.tags,
+                  createdAt: item.createdAt,
+                  verifiedSignature: true,
+                  audience: 'friends',
+                });
+                itemsIndexed++;
+              }
+              rememberValidators(ffFetch);
+            }
+          }
+        }
+      } catch (err) {
+        noteDocumentError('friends-feed.enc.json', err);
       }
 
       // Shown as "Sync problem" in the friends list until a sync uses every document again

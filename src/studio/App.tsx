@@ -879,6 +879,37 @@ declare global {
       reviewFriendNotice?: (link: string) => Promise<FriendNoticeReviewView>;
       acceptFriendNotice?: (link: string) => Promise<unknown>;
       dismissFriendNotice?: (siteUrl: string) => Promise<unknown>;
+      copyText?: (text: string) => Promise<{ ok: boolean }>;
+      setFriendConnectionState?: (
+        friendIdOrUrl: string,
+        state: 'following' | 'pending_out' | 'pending_in' | 'friend'
+      ) => Promise<unknown>;
+      createFriendHandshake?: (
+        recipientSiteUrl: string,
+        kind?: 'request' | 'accept',
+        note?: string
+      ) => Promise<{ link: string; token: string; document: unknown }>;
+      reviewFriendHandshake?: (linkOrToken: string) => Promise<{
+        token: string;
+        document: { type: 'webring-friend-request' | 'webring-friend-accept'; note?: string };
+        sender: { siteUrl: string; did: string; displayName: string; avatarUrl: string; x25519PublicKey: string; keyFingerprint: string };
+        state: 'new' | 'already-friend' | 'blocked';
+      }>;
+      acceptFriendHandshake?: (linkOrToken: string) => Promise<{
+        ok?: boolean;
+        error?: string;
+        friend?: FriendConnection;
+        acceptReply?: { link: string; token: string; document: unknown };
+      }>;
+      sendHubFriendHandshake?: (
+        hubUrl: string,
+        recipientSiteUrl: string,
+        kind?: 'request' | 'accept',
+        note?: string
+      ) => Promise<{ ok: boolean; id: number; link: string }>;
+      syncHubFriendHandshakes?: (
+        hubUrl: string
+      ) => Promise<{ pulled: number; accepted: number; pendingRequests: number }>;
       dismissFriendSyncNotice?: (siteUrl: string, doc: string) => Promise<unknown>;
       onFriendNoticeLink?: (cb: (link: string) => void) => () => void;
       onHubAuthRequest?: (cb: (req: HubAuthRequestView) => void) => () => void;
@@ -1554,6 +1585,28 @@ export const App: React.FC = () => {
   const [itemMediaUrl, setItemMediaUrl] = useState('');
   const [itemRating, setItemRating] = useState<number>(5);
   const [itemTags, setItemTags] = useState('');
+  const [itemAudience, setItemAudience] = useState<'public' | 'friends'>('public');
+  const [handshakeInput, setHandshakeInput] = useState('');
+  const [handshakeError, setHandshakeError] = useState('');
+  const [handshakeReplyLink, setHandshakeReplyLink] = useState('');
+  const [handshakeModal, setHandshakeModal] = useState<{
+    kind: 'request' | 'accept';
+    recipientName: string;
+    link: string;
+    copied: boolean;
+  } | null>(null);
+  const copyTextReliably = async (text: string): Promise<boolean> => {
+    try {
+      if (window.studioApi?.copyText) {
+        await window.studioApi.copyText(text);
+        return true;
+      }
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      return false;
+    }
+  };
   const [itemExtras, setItemExtras] = useState<PostExtrasDraft>(EMPTY_POST_EXTRAS);
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [openComposeTrigger, setOpenComposeTrigger] = useState(0);
@@ -2717,6 +2770,7 @@ export const App: React.FC = () => {
       createdItem = (await window.studioApi.createItem({
       ...(itemType === 'post' ? { event: postFields.event, listing: postFields.listing, vouch: postFields.vouch } : {}),
       type: itemType,
+      audience: itemType === 'post' ? itemAudience : 'public',
       title: itemTitle.trim(),
       targetUrl: itemTargetUrl.trim(),
       targetAuthorName: itemAuthorName.trim(),
@@ -5163,6 +5217,11 @@ export const App: React.FC = () => {
               setItemCommentary={setItemCommentary}
               itemTags={itemTags}
               setItemTags={setItemTags}
+              itemAudience={itemAudience}
+              setItemAudience={setItemAudience}
+              mutualFriendsCount={
+                allFriends.filter((f) => f.connectionState === 'friend' && Boolean(f.x25519PublicKey)).length
+              }
               itemExtras={itemExtras}
               setItemExtras={setItemExtras}
               handlePickLocalPostImage={handlePickLocalPostImage}
@@ -5222,11 +5281,83 @@ export const App: React.FC = () => {
               <div>
                 <h2 className="text-2xl font-bold">Friends &amp; Your Circle</h2>
                 <p className="text-sm text-slate-400 mt-1">
-                  Follow friends locally to pull their feeds into your Neighborhood Feed without
-                  exposing your social graph to scrapers, and star your closest connections into{' '}
-                  <strong>Your Circle</strong> for a focused Dunbar-scale feed view. Webring
-                  navigation and community kiosks now live on <strong>Webring Hubs</strong>.
+                  Adding a public site starts as one-way <strong>Following</strong> (public posts only).
+                  Complete a signed <strong>Friend Handshake</strong> to become <strong>Mutual Friends</strong>{' '}
+                  and unlock end-to-end encrypted 🔒 <strong>Friends-Only</strong> posts on static sites.
                 </p>
+                <div className="mt-3 p-3 rounded-xl bg-slate-900/80 border border-slate-800 flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+                  <input
+                    type="text"
+                    value={handshakeInput}
+                    onChange={(e) => {
+                      setHandshakeInput(e.target.value);
+                      if (handshakeError) setHandshakeError('');
+                    }}
+                    placeholder="Paste a webring://friend-request or webring://friend-accept handshake link…"
+                    aria-label="Paste a friend handshake link"
+                    className="flex-1 px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-100"
+                  />
+                  <button
+                    type="button"
+                    disabled={!handshakeInput.trim()}
+                    onClick={async () => {
+                      if (!window.studioApi?.acceptFriendHandshake || !handshakeInput.trim()) return;
+                      setHandshakeError('');
+                      try {
+                        const res = await window.studioApi.acceptFriendHandshake(handshakeInput.trim());
+                        if (res.ok === false || !res.friend) {
+                          const msg = res.error || 'Could not verify that friend handshake link.';
+                          setHandshakeError(msg);
+                          notify(`Handshake failed: ${msg}`);
+                          return;
+                        }
+                        setHandshakeInput('');
+                        if (res.acceptReply?.link) {
+                          setHandshakeReplyLink(res.acceptReply.link);
+                          const copied = await copyTextReliably(res.acceptReply.link);
+                          setHandshakeModal({
+                            kind: 'accept',
+                            recipientName: res.friend.displayName,
+                            link: res.acceptReply.link,
+                            copied,
+                          });
+                          notify(
+                            `Mutual Friend handshake accepted with ${res.friend.displayName}! Send them the signed accept link to complete both sides.`
+                          );
+                        } else {
+                          setHandshakeReplyLink('');
+                          notify(`Mutual Friend handshake completed with ${res.friend.displayName}!`);
+                        }
+                        await refreshStudioData();
+                      } catch (err) {
+                        const msg = err instanceof Error ? err.message : String(err);
+                        setHandshakeError(msg);
+                        notify(`Handshake failed: ${msg}`);
+                      }
+                    }}
+                    className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-semibold whitespace-nowrap"
+                  >
+                    Accept Handshake
+                  </button>
+                </div>
+                {handshakeError && (
+                  <p
+                    role="alert"
+                    className="mt-2 px-3 py-2 rounded-lg bg-rose-500/15 border border-rose-500/40 text-xs text-rose-200"
+                  >
+                    {handshakeError}
+                  </p>
+                )}
+                {handshakeReplyLink && (
+                  <div className="mt-2 p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/40 text-xs text-emerald-100 space-y-1.5">
+                    <p className="font-semibold">Send this signed accept link back to complete the mutual handshake:</p>
+                    <WebringShareBlock
+                      uri={handshakeReplyLink}
+                      markdownLabel={`Accepted Friend Handshake (${bundle.profile.displayName})`}
+                      onStatus={notify}
+                    />
+                  </div>
+                )}
               </div>
 
               <HorizontalTabs
@@ -6401,6 +6532,25 @@ export const App: React.FC = () => {
                               </p>
                             )}
                             <div className="flex flex-wrap gap-1 mt-1.5">
+                              <span
+                                className={`text-[10px] px-2 py-0.5 rounded font-semibold whitespace-nowrap border ${
+                                  friend.connectionState === 'friend'
+                                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200'
+                                    : friend.connectionState === 'pending_out'
+                                      ? 'bg-amber-500/15 border-amber-500/40 text-amber-200'
+                                      : friend.connectionState === 'pending_in'
+                                        ? 'bg-cyan-500/15 border-cyan-500/40 text-cyan-200'
+                                        : 'bg-slate-800 border-slate-700 text-slate-300'
+                                }`}
+                              >
+                                {friend.connectionState === 'friend'
+                                  ? '🤝 Mutual Friend · E2EE Ready'
+                                  : friend.connectionState === 'pending_out'
+                                    ? '⏳ Friend Request Sent'
+                                    : friend.connectionState === 'pending_in'
+                                      ? '📩 Friend Request Received'
+                                      : '👁 Following · Public Only'}
+                              </span>
                               {friend.relationship.map((r) => (
                                 <span
                                   key={r}
@@ -6523,6 +6673,42 @@ export const App: React.FC = () => {
                               siteUrl={friend.siteUrl}
                               emphasized={friend.keyStatus === 'changed'}
                             />
+                          )}
+                          {friend.connectionState !== 'friend' && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (!window.studioApi?.createFriendHandshake) return;
+                                try {
+                                  const res = await window.studioApi.createFriendHandshake(friend.siteUrl, 'request');
+                                  setFriendNoticeLinks((prev) => ({ ...prev, [friend.siteUrl]: res.link }));
+                                  const copied = await copyTextReliably(res.link);
+                                  setHandshakeModal({
+                                    kind: 'request',
+                                    recipientName: friend.displayName,
+                                    link: res.link,
+                                    copied,
+                                  });
+                                  await refreshStudioData();
+                                  notify(
+                                    copied
+                                      ? `Signed Friend Request link copied for ${friend.displayName}.`
+                                      : `Signed Friend Request link ready for ${friend.displayName}.`
+                                  );
+                                } catch (err) {
+                                  notify(`Could not create handshake: ${err instanceof Error ? err.message : String(err)}`);
+                                }
+                              }}
+                              disabled={!publishSettings.lastPublishedAt}
+                              className="px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-200 disabled:opacity-50 text-xs font-medium flex items-center gap-1"
+                              title={
+                                publishSettings.lastPublishedAt
+                                  ? 'Copy a signed v2 Friend Handshake request link to become Mutual Friends'
+                                  : 'Publish your site first so they can verify your signed handshake'
+                              }
+                            >
+                              <Send className="w-3 h-3" /> Request Friend
+                            </button>
                           )}
                           {!mutualFriendUrls.includes(friend.siteUrl) && (
                             <button
@@ -12847,6 +13033,77 @@ git push -u origin main --force`}
               </div>
             </div>
             )}
+      </Modal>
+      {/* Signed Friend Handshake Link Modal */}
+      <Modal
+        open={Boolean(handshakeModal)}
+        onClose={() => setHandshakeModal(null)}
+        title={
+          handshakeModal?.kind === 'accept'
+            ? `Signed Friend Accept Link for ${handshakeModal.recipientName}`
+            : `Signed Friend Request for ${handshakeModal?.recipientName || ''}`
+        }
+      >
+        {handshakeModal && (
+          <div className="space-y-4 text-sm text-slate-200">
+            <p className="text-xs text-slate-300 leading-relaxed">
+              {handshakeModal.kind === 'accept' ? (
+                <>
+                  Send this signed <strong>accept</strong> link back to{' '}
+                  <strong>{handshakeModal.recipientName}</strong>. Once they paste it into{' '}
+                  <strong>Friends &amp; Your Circle → Accept Handshake</strong>, both of you will be{' '}
+                  <strong>Mutual Friends</strong> and able to decrypt each other&apos;s 🔒 Friends-Only posts.
+                </>
+              ) : (
+                <>
+                  Send this signed <strong>friend request</strong> link to{' '}
+                  <strong>{handshakeModal.recipientName}</strong> (via email, chat, or Signal). They can paste
+                  it into <strong>Friends &amp; Your Circle → Accept Handshake</strong> to become{' '}
+                  <strong>Mutual Friends</strong> and unlock encrypted 🔒 Friends-Only posts.
+                </>
+              )}
+            </p>
+            <div className="space-y-1.5">
+              <label htmlFor="handshake-modal-link" className="block text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                Signed Handshake Link (valid for 30 days)
+              </label>
+              <textarea
+                id="handshake-modal-link"
+                readOnly
+                rows={4}
+                value={handshakeModal.link}
+                onFocus={(e) => e.currentTarget.select()}
+                onClick={(e) => e.currentTarget.select()}
+                className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 font-mono text-[11px] text-emerald-200 select-all break-all"
+              />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
+              <span className="text-xs text-emerald-300" role="status" aria-live="polite">
+                {handshakeModal.copied ? '✓ Copied to clipboard' : 'Click Copy Link or select the text above'}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const ok = await copyTextReliably(handshakeModal.link);
+                    setHandshakeModal((prev) => (prev ? { ...prev, copied: ok } : prev));
+                    if (ok) notify('Handshake link copied to clipboard.');
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold"
+                >
+                  {handshakeModal.copied ? 'Copy Again' : 'Copy Link'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHandshakeModal(null)}
+                  className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold"
+                >
+                  Done
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </Modal>
       {/* Delete Persona / Take Hosted Site Offline Modal */}
       {deleteModalTarget && window.studioApi?.getPersonaDeletePlan && (

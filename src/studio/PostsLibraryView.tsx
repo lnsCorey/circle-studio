@@ -43,6 +43,9 @@ export interface PostsLibraryViewProps {
   setItemCommentary: (v: string) => void;
   itemTags: string;
   setItemTags: (v: string) => void;
+  itemAudience?: 'public' | 'friends';
+  setItemAudience?: (v: 'public' | 'friends') => void;
+  mutualFriendsCount?: number;
   itemExtras: PostExtrasDraft;
   setItemExtras: (d: PostExtrasDraft) => void;
   handlePickLocalPostImage: () => void;
@@ -128,6 +131,9 @@ export function PostsLibraryView(props: PostsLibraryViewProps) {
     setItemCommentary,
     itemTags,
     setItemTags,
+    itemAudience = 'public',
+    setItemAudience,
+    mutualFriendsCount = 0,
     handlePickLocalPostImage,
     handleCreateItem,
     editingItemId,
@@ -972,7 +978,48 @@ export function PostsLibraryView(props: PostsLibraryViewProps) {
                 </>
               )}
 
-              {((blueskyConnected && setCrossPostBluesky) || (apConnected && setCrossPostAp)) && (
+              {itemType === 'post' && setItemAudience && (
+                <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-slate-200">Post Audience</span>
+                    <div className="inline-flex rounded-lg bg-slate-900 border border-slate-800 p-0.5" role="group" aria-label="Post audience">
+                      <button
+                        type="button"
+                        onClick={() => setItemAudience('public')}
+                        aria-pressed={itemAudience === 'public'}
+                        className={`px-2.5 py-1 rounded-md text-xs font-medium transition ${
+                          itemAudience === 'public'
+                            ? 'bg-indigo-600 text-white'
+                            : 'text-slate-300 hover:text-white'
+                        }`}
+                      >
+                        🌐 Public
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setItemAudience('friends')}
+                        aria-pressed={itemAudience === 'friends'}
+                        className={`px-2.5 py-1 rounded-md text-xs font-medium transition ${
+                          itemAudience === 'friends'
+                            ? 'bg-emerald-600 text-white'
+                            : 'text-slate-300 hover:text-white'
+                        }`}
+                      >
+                        🔒 Friends Only
+                      </button>
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-slate-400">
+                    {itemAudience === 'friends'
+                      ? mutualFriendsCount > 0
+                        ? `End-to-end encrypted for ${mutualFriendsCount} mutual friend${mutualFriendsCount === 1 ? '' : 's'}. Never appears on your public HTML page or public items.json.`
+                        : 'Saved as Friends Only, but you have 0 mutual friends with encryption keys yet — complete a Friend Handshake so friends can decrypt it.'
+                      : 'Published on your public static site where anyone or any follower can read it.'}
+                  </p>
+                </div>
+              )}
+
+              {itemAudience !== 'friends' && ((blueskyConnected && setCrossPostBluesky) || (apConnected && setCrossPostAp)) && (
                 <div className="p-3 rounded-xl bg-sky-500/10 border border-sky-500/30 space-y-2">
                   {blueskyConnected && setCrossPostBluesky && (
                     <label className="flex items-center justify-between gap-2 text-xs text-sky-100 cursor-pointer">

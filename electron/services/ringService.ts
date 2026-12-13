@@ -1,19 +1,25 @@
+import crypto from 'crypto';
 import { FriendNotice, HostedRing, JoinedRing, StudioDatabase } from '../db/database';
 import { requireUsableProxy } from '../security/proxyAgent';
 import {
+  buildFriendHandshakeUri,
   buildFriendNoticeUri,
   buildRingRequestUri,
   computeRingNeighbors,
   ConnectionsDocumentSchema,
+  decodeFriendHandshakeToken,
   decodeFriendNoticeToken,
   decodeRingRequestToken,
   DidDocumentSchema,
+  encodeFriendHandshakeToken,
   encodeFriendNoticeToken,
   encodeRingRequestToken,
+  FriendHandshakeDocument,
   FriendNoticeDocument,
   isUrlWithinSite,
   normalizeSiteUrl,
   ProfileDocumentSchema,
+  parseFriendHandshakeUri,
   parseFriendNoticeUri,
   parseRingRequestUri,
   publicKeyFingerprint,
@@ -604,6 +610,143 @@ export class RingService {
       source: 'link',
     });
     return { review, notice };
+  }
+
+  /**
+   * Creates a v2 Ed25519-signed Friend Handshake (request or accept) carrying this persona's
+   * X25519 keyAgreement public key and a unique replay-prevention nonce.
+   */
+  public createFriendHandshake(
+    recipientSiteUrl: string,
+    kind: 'request' | 'accept' = 'request',
+    note?: string
+  ): { link: string; token: string; document: FriendHandshakeDocument } {
+    const profile = this.db.getProfile();
+    const senderSiteUrl = normalizeSiteUrl(profile.siteUrl);
+    const senderDid = siteUrlToDidWeb(senderSiteUrl);
+    const normalizedRecipient = normalizeSiteUrl(recipientSiteUrl);
+    const recipientDid = siteUrlToDidWeb(normalizedRecipient);
+    const avatarUrl = absoluteSiteUrl(profile.avatarUrl, senderSiteUrl);
+    const x25519 = this.db.getX25519Keys();
+    const now = Date.now();
+    const unsigned: FriendHandshakeDocument = {
+      type: kind === 'accept' ? 'webring-friend-accept' : 'webring-friend-request',
+      version: 2,
+      nonce: crypto.randomBytes(16).toString('hex'),
+      senderSiteUrl,
+      senderDid,
+      senderDisplayName: profile.displayName.slice(0, 120),
+      ...(avatarUrl ? { senderAvatarUrl: avatarUrl } : {}),
+      senderX25519PublicKey: x25519.publicKeyBase64Url,
+      recipientSiteUrl: normalizedRecipient,
+      recipientDid,
+      ...(note && note.trim() ? { note: note.trim().slice(0, 280) } : {}),
+      createdAt: new Date(now).toISOString(),
+      expiresAt: new Date(now + 30 * 24 * 60 * 60 * 1000).toISOString(),
+    };
+    const { privateKeyPem } = this.db.getKeys();
+    const signed = signDocument(unsigned, senderDid, privateKeyPem);
+    const token = encodeFriendHandshakeToken(signed);
+    if (kind === 'request') {
+      const existing = this.db.getFriendBySiteUrl(normalizedRecipient);
+      if (existing && existing.connectionState !== 'friend') {
+        this.db.setFriendConnectionState(normalizedRecipient, 'pending_out');
+      }
+    }
+    return {
+      link: buildFriendHandshakeUri(signed),
+      token,
+      document: signed,
+    };
+  }
+
+  /**
+   * Verifies a v2 Friend Handshake link/token against the sender's did.json (pinned key,
+   * addressed to this persona, not expired).
+   */
+  public async reviewFriendHandshake(linkOrToken: string): Promise<{
+    token: string;
+    document: FriendHandshakeDocument;
+    sender: {
+      siteUrl: string;
+      did: string;
+      displayName: string;
+      avatarUrl: string;
+      x25519PublicKey: string;
+      keyFingerprint: string;
+    };
+    state: 'new' | 'already-friend' | 'blocked';
+  }> {
+    const token = parseFriendHandshakeUri(linkOrToken);
+    if (!token) throw new Error('That is not a valid friend handshake link.');
+    const doc = decodeFriendHandshakeToken(token);
+    const mySiteUrl = normalizeSiteUrl(this.db.getProfile().siteUrl);
+    const myDid = siteUrlToDidWeb(mySiteUrl);
+    if (normalizeSiteUrl(doc.recipientSiteUrl) !== mySiteUrl && doc.recipientDid !== myDid) {
+      throw new Error(
+        `This friend handshake is addressed to ${doc.recipientSiteUrl}, not your active persona (${mySiteUrl}). Switch to that persona and try again.`
+      );
+    }
+    const expiresAtMs = Date.parse(doc.expiresAt);
+    if (!Number.isFinite(expiresAtMs) || expiresAtMs < Date.now()) {
+      throw new Error('This friend handshake has expired.');
+    }
+    const senderSiteUrl = normalizeSiteUrl(doc.senderSiteUrl);
+    if (senderSiteUrl === mySiteUrl) {
+      throw new Error('Cannot complete a friend handshake with yourself.');
+    }
+    const senderDid = siteUrlToDidWeb(senderSiteUrl);
+    if (doc.senderDid !== senderDid) {
+      throw new Error('Sender DID does not match sender site URL.');
+    }
+    const keyResult = await this.fetchSiteKey(senderSiteUrl);
+    if (keyResult.keyChanged || !keyResult.publicKeyPem || !verifyDocumentSignature(doc, keyResult.publicKeyPem)) {
+      throw new Error('Friend handshake Ed25519 signature verification failed.');
+    }
+    const existing = this.db.getFriendBySiteUrl(senderSiteUrl);
+    const isBlocked = this.db.getModerationAction(senderSiteUrl) === 'block';
+    return {
+      token,
+      document: doc,
+      sender: {
+        siteUrl: senderSiteUrl,
+        did: senderDid,
+        displayName: doc.senderDisplayName,
+        avatarUrl: doc.senderAvatarUrl || '',
+        x25519PublicKey: doc.senderX25519PublicKey,
+        keyFingerprint: publicKeyFingerprint(keyResult.publicKeyPem),
+      },
+      state: isBlocked ? 'blocked' : existing?.connectionState === 'friend' ? 'already-friend' : 'new',
+    };
+  }
+
+  /**
+   * Accepts a verified v2 Friend Handshake: promotes the connection to mutual 'friend',
+   * pins their X25519 public key, and returns a signed `webring-friend-accept` response link
+   * (when accepting an inbound request).
+   */
+  public async acceptFriendHandshake(linkOrToken: string): Promise<{
+    friend: ReturnType<StudioDatabase['addOrUpdateFriend']>;
+    acceptReply?: { link: string; token: string; document: FriendHandshakeDocument };
+  }> {
+    const review = await this.reviewFriendHandshake(linkOrToken);
+    if (review.state === 'blocked') {
+      throw new Error('This site is blocked. Unblock it before accepting a friend request.');
+    }
+    const friend = this.db.addOrUpdateFriend({
+      siteUrl: review.sender.siteUrl,
+      displayName: review.sender.displayName,
+      avatarUrl: review.sender.avatarUrl,
+      did: review.sender.did,
+      connectionState: 'friend',
+      x25519PublicKey: review.sender.x25519PublicKey,
+      handshakeAcceptedAt: new Date().toISOString(),
+    });
+    const acceptReply =
+      review.document.type === 'webring-friend-request'
+        ? this.createFriendHandshake(review.sender.siteUrl, 'accept')
+        : undefined;
+    return { friend, acceptReply };
   }
 
   /**
