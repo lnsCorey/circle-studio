@@ -50,9 +50,9 @@ jobs:
   build:
     name: Package (${{ matrix.label }})
     needs: test
-    fail-fast: false
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
         include:
           - label: macOS
