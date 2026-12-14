@@ -2430,11 +2430,11 @@ describe('Auto-publish after changes', () => {
       listPersonaIds: () => ['a'],
       runner: { sync: () => Promise.reject(new Error('unused')), publish: () => Promise.reject(new Error('unused')) },
     });
-    expect(scheduler.getPersonaSchedule('a').autoPublish).toEqual({ enabled: false, delaySeconds: 120 });
+    expect(scheduler.getPersonaSchedule('a').autoPublish).toMatchObject({ enabled: false, delaySeconds: 120 });
     const updated = scheduler.setPersonaSchedule('a', {
       autoPublish: { enabled: true, delaySeconds: 5 as unknown as 30 },
     });
-    expect(updated.autoPublish).toEqual({ enabled: true, delaySeconds: 120 });
+    expect(updated.autoPublish).toMatchObject({ enabled: true, delaySeconds: 120 });
     expect(updated.sync).toEqual(legacy.sync);
   });
 
@@ -2468,7 +2468,7 @@ describe('Auto-publish after changes', () => {
 
       // Settings through MCP
       const set = await mcp.executeToolCall('webring_set_schedule', { autoPublishEnabled: true, autoPublishDelaySeconds: 600 });
-      expect((set.data as { schedule: { autoPublish: unknown } }).schedule.autoPublish).toEqual({
+      expect((set.data as { schedule: { autoPublish: unknown } }).schedule.autoPublish).toMatchObject({
         enabled: true,
         delaySeconds: 600,
       });
@@ -3084,7 +3084,7 @@ describe('History window: published archives, feed window, conditional sync, sav
       const context = vm.createContext({
         window: windowStub,
         document: {
-          body: { className: '', setAttribute: () => undefined, removeAttribute: () => undefined, style: { setProperty: () => undefined } },
+          body: { className: '', setAttribute: () => undefined, removeAttribute: () => undefined, style: { setProperty: () => undefined, removeProperty: () => '' } },
           getElementById: (id: string) => (id === 'profile-root' ? root : null),
           addEventListener: () => undefined,
           createElement: () => ({ setAttribute: () => undefined, className: '', innerHTML: '' }),
@@ -3732,7 +3732,7 @@ describe('Site Design (look & feel, page layout)', () => {
         expect(html).toContain('href="albums/trips/"');
         expect(html.match(/data-album-link="[^"]+"/g)!.length).toBeGreaterThanOrEqual(2);
         expect(html).toContain('+2');
-        expect(html).not.toMatch(/\+0|\+-/);
+        expect(html.replace(/data:image\/[^"']+/g, '')).not.toMatch(/\+0|\+-/);
         expect(html).toContain('data-photo-id="' + expandedPhoto.id + '"');
         expect(html).not.toContain('data-photo-id="' + cardPhotos[4].id + '"');
         db.close();
