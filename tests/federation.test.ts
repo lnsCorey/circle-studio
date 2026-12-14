@@ -3316,7 +3316,13 @@ const renderPage = async (html: string, served?: { files: Record<string, unknown
     className: '',
     setAttribute: (k: string, v: string) => attrs.set(k, v),
     removeAttribute: (k: string) => attrs.delete(k),
-    style: { setProperty: (k: string, v: string) => styles.set(k, v) },
+    style: {
+      setProperty: (k: string, v: string) => styles.set(k, v),
+      removeProperty: (k: string) => {
+        styles.delete(k);
+        return '';
+      },
+    },
   };
   const windowStub: Record<string, unknown> = { location: { protocol: served ? 'https:' : 'file:' } };
   const fetch = async (url: string) => {
