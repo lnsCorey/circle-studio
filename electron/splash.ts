@@ -17,8 +17,8 @@ export function isSafeSandboxDir(candidateDir: string, tmpRoot = os.tmpdir()): b
   return path.basename(resolvedTarget).startsWith(SANDBOX_DIR_PREFIX);
 }
 
-/** The splash's animation ends at 2.8 s (assets/splash.html); it closes just after. */
-const SPLASH_MS = 2850;
+/** The splash's animation ends at 5.0 s (assets/splash.html); it closes just after. */
+const SPLASH_MS = 5050;
 /** If the splash can't be shown quickly, give up and let the main window appear. */
 const SHOW_TIMEOUT_MS = 1500;
 /** Marker written in userData once the first-launch Keychain & Setup welcome has been acknowledged. */
@@ -66,7 +66,7 @@ export function showSplash(htmlPath: string): Promise<void> {
   return new Promise((resolve) => {
     let splash: BrowserWindow | null = new BrowserWindow({
       width: 560,
-      height: 440,
+      height: 470,
       frame: false,
       resizable: false,
       movable: true,

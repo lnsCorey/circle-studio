@@ -4,7 +4,7 @@
 
 # Webring Studio
 
-**Own your identity. Own your relationships. Own your memory.**
+**Where people own their identity, relationships, and memories; and agents carry an identity, share relationships, and externalize memory.**
 
 > *Webring Studio is a local-first social publishing system where personal websites become durable memory for both humans and AI agents.*
 
