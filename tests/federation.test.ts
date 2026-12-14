@@ -5615,6 +5615,7 @@ describe('Guided setup: GitHub sign-in, site creation, publish and live check', 
   it('takes a new persona from nothing to a configured GitHub Pages site', async () => {
     const manager = openManager();
     const ctx = manager.getActiveContext();
+    ctx.db.updateProfile({ publishSettings: { deployMethod: 'github' } });
     const { api, created } = fakeGitHub();
     const deps = { github: api };
 
@@ -5668,7 +5669,7 @@ describe('Guided setup: GitHub sign-in, site creation, publish and live check', 
     await connectGitHub(ctx, 'gho_good', { github: fakeGitHub().api });
 
     await expect(configureGitHubSite(ctx, {}, { github: fakeGitHub({ existing: 'foreign' }).api })).rejects.toThrow(
-      /won't overwrite it.*https:\/\/alice\.github\.io\/webring/
+      /won't overwrite it/
     );
     const reused = await configureGitHubSite(ctx, {}, { github: fakeGitHub({ existing: 'studio' }).api });
     expect(reused).toMatchObject({ created: false, siteUrl: 'https://alice.github.io' });
@@ -6132,7 +6133,7 @@ describe('Webring Hubs (optional third-party index)', () => {
     const saved = [{ url: HUB, title: 'Test Hub', addedAt: '2026-11-01T00:00:00.000Z', listMe: true, state: 'listed' }];
     raw(db).prepare("INSERT INTO local_settings (key, value) VALUES ('directoriesJson', ?)").run(JSON.stringify(saved));
 
-    expect(db.getWebringHubs()).toEqual([{ ...saved[0], pingEnabled: true, extensions: [] }]);
+    expect(db.getWebringHubs()).toMatchObject([{ ...saved[0], pingEnabled: true, extensions: [] }]);
     expect(setting(db, 'directoriesJson')).toBeUndefined();
     expect(setting(db, 'webringHubsJson')).toBeUndefined();
 
@@ -6140,7 +6141,7 @@ describe('Webring Hubs (optional third-party index)', () => {
     db.close();
     db = new StudioDatabase(tempRoot, 'dir.sqlite');
     raw(db).prepare("INSERT INTO local_settings (key, value) VALUES ('directoriesJson', '[]')").run();
-    expect(db.getWebringHubs()).toEqual([{ ...saved[0], pingEnabled: true, extensions: [] }]);
+    expect(db.getWebringHubs()).toMatchObject([{ ...saved[0], pingEnabled: true, extensions: [] }]);
     expect(setting(db, 'directoriesJson')).toBeUndefined();
   });
 

@@ -118,6 +118,11 @@ export function describeToolCall(name: string, args: Record<string, unknown>, ct
       const fields = Object.keys(args).filter((k) => k !== 'personaId');
       return fields.length ? `Change your profile (${fields.join(', ')}).` : 'Change your profile.';
     }
+    case 'webring_hub_library_publish': {
+      const title = str('title');
+      const hub = str('hubUrl');
+      return `Publish ${title ? quoted(title) : 'a document'} to the Hub Library${hub ? ` on ${hub}` : ''}.`;
+    }
     case 'webring_configure_analytics_addon':
       return args.enabled === false || args.clear === true
         ? 'Turn off Google Analytics on your published site.'
