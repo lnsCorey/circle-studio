@@ -191,10 +191,11 @@ jobs:
           if [ "$IS_DRAFT" = "true" ]; then FLAGS+=(--draft); fi
           if [ "$IS_PRERELEASE" = "true" ]; then FLAGS+=(--prerelease); fi
 
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist-artifacts/* --clobber
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist-artifacts/* --repo "$GITHUB_REPOSITORY" --clobber
           else
             gh release create "$TAG" dist-artifacts/* \
+              --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
               --title "Webring Studio ${TAG} (Test Candidate)" \
               --notes-file release-notes.md \
