@@ -123,6 +123,10 @@ export function describeToolCall(name: string, args: Record<string, unknown>, ct
       const hub = str('hubUrl');
       return `Publish ${title ? quoted(title) : 'a document'} to the Hub Library${hub ? ` on ${hub}` : ''}.`;
     }
+    case 'webring_set_now': {
+      const text = str('text');
+      return text ? `Set your "Now" status to ${quoted(text)}.` : 'Clear your "Now" status.';
+    }
     case 'webring_configure_analytics_addon':
       return args.enabled === false || args.clear === true
         ? 'Turn off Google Analytics on your published site.'
