@@ -2206,6 +2206,7 @@ export class StudioDatabase {
         photo_count INTEGER NOT NULL DEFAULT 0,
         new_count INTEGER NOT NULL DEFAULT 0,
         peek_json TEXT NOT NULL DEFAULT '[]',
+        audience TEXT NOT NULL DEFAULT 'public',
         UNIQUE (friend_site_url, canonical_url)
       );
       CREATE TABLE endorsements_v1 (
@@ -2234,8 +2235,8 @@ export class StudioDatabase {
       INSERT INTO network_feed_v1 (
         id, friend_site_url, friend_name, friend_avatar_url, friend_did, entry_type, title,
         canonical_url, target_url, commentary, media_url, tags_json, created_at, verified_signature,
-        album_url, photo_count, new_count, peek_json
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        album_url, photo_count, new_count, peek_json, audience
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     for (const [id, r] of feed) {
       insertFeed.run(
@@ -2256,7 +2257,8 @@ export class StudioDatabase {
         String(r.album_url ?? ''),
         Number(r.photo_count ?? 0),
         Number(r.new_count ?? 0),
-        String(r.peek_json ?? '[]')
+        String(r.peek_json ?? '[]'),
+        r.audience === 'friends' ? 'friends' : 'public'
       );
     }
 

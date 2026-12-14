@@ -1,0 +1,203 @@
+name: Cross-Platform Release Builds
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional tag for a Draft Pre-release (e.g. v1.0.0-rc.2). Leave blank to build artifacts only.'
+        required: false
+        default: ''
+      draft:
+        description: 'Create GitHub Release as a Draft (recommended for review)'
+        type: boolean
+        required: false
+        default: true
+      prerelease:
+        description: 'Mark GitHub Release as a Pre-release'
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    name: Build & Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build application
+        run: npm run build
+
+      - name: Run unit tests
+        run: npm test
+
+  build:
+    name: Package (${{ matrix.label }})
+    needs: test
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: macOS
+            os: macos-latest
+            platform: mac
+          - label: Windows
+            os: windows-latest
+            platform: win
+          - label: Linux
+            os: ubuntu-latest
+            platform: linux
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install Linux packaging helpers
+        if: matrix.platform == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y libarchive-tools zstd
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build & package macOS (arm64 + x64)
+        if: matrix.platform == 'mac'
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: |
+          npm run build
+          if [ -n "$CSC_LINK" ] && [ -n "$APPLE_SIGNING_IDENTITY" ]; then
+            npx electron-builder --mac --publish never \
+              -c.mac.identity="$APPLE_SIGNING_IDENTITY" \
+              -c.mac.hardenedRuntime=true
+          else
+            npx electron-builder --mac --publish never
+          fi
+
+      - name: Build & package Windows (NSIS + Portable)
+        if: matrix.platform == 'win'
+        shell: pwsh
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+        run: |
+          npm run build
+          if ($env:CSC_LINK) {
+            npx electron-builder --win --publish never -c.win.signExecutable=true
+          } else {
+            npx electron-builder --win --publish never
+          }
+
+      - name: Build & package Linux (AppImage, deb, pacman)
+        if: matrix.platform == 'linux'
+        run: |
+          npm run build
+          npx electron-builder --linux --publish never
+
+      - name: Upload ${{ matrix.label }} distributables
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.platform }}
+          if-no-files-found: error
+          path: |
+            release/*.dmg
+            release/*.zip
+            release/*.exe
+            release/*.AppImage
+            release/*.deb
+            release/*.pacman
+
+  release:
+    name: Create Draft Pre-release
+    needs: build
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+    steps:
+      - name: Download all OS distributables
+        uses: actions/download-artifact@v4
+        with:
+          path: dist-artifacts
+          merge-multiple: true
+
+      - name: Generate SHA-256 checksums
+        run: |
+          cd dist-artifacts
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.release_tag }}
+          INPUT_DRAFT: ${{ inputs.draft }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+            IS_DRAFT="true"
+            IS_PRERELEASE="true"
+          else
+            TAG="$INPUT_TAG"
+            IS_DRAFT="${INPUT_DRAFT:-true}"
+            IS_PRERELEASE="${INPUT_PRERELEASE:-true}"
+          fi
+
+          cat <<EOF | sed 's/^          //' > release-notes.md
+          Pre-release test candidate \`${TAG}\` built automatically via GitHub Actions for **macOS**, **Windows**, and **Linux**.
+
+          ## Included Artifacts
+          - **macOS:** Apple Silicon (\`arm64\`) and Intel (\`x64\`) \`.dmg\` & \`.zip\`
+          - **Windows:** NSIS Installer (\`Setup *.exe\`) and standalone Portable (\`*-portable.exe\`)
+          - **Linux:** Universal \`.AppImage\`, Debian/Ubuntu \`.deb\`, and Arch/Omarchy \`.pacman\`
+          - **Verification:** \`SHA256SUMS.txt\`
+
+          ## Running Unsigned Test Builds
+          - **macOS:** If Gatekeeper says the app cannot be opened or is damaged, run:
+            \`\`\`bash
+            xattr -cr "/Applications/Webring Studio.app"
+            \`\`\`
+          - **Windows:** If SmartScreen prompts *"Windows protected your PC"*, click **More info → Run anyway**.
+          - **Linux:** For \`.AppImage\`, run \`chmod +x *.AppImage && ./Webring\\ Studio-*.AppImage\` (add \`--appimage-extract-and-run\` if FUSE 2 is not installed). For Arch/Omarchy: \`sudo pacman -U webring-studio-*.pacman\`. For Debian/Ubuntu: \`sudo apt install ./webring-studio_*_amd64.deb\`.
+          EOF
+
+          FLAGS=()
+          if [ "$IS_DRAFT" = "true" ]; then FLAGS+=(--draft); fi
+          if [ "$IS_PRERELEASE" = "true" ]; then FLAGS+=(--prerelease); fi
+
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist-artifacts/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" dist-artifacts/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "Webring Studio ${TAG} (Test Candidate)" \
+              --notes-file release-notes.md \
+              "${FLAGS[@]}"
+          fi
