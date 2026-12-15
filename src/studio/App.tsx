@@ -4388,6 +4388,22 @@ export const App: React.FC = () => {
             <div className="min-w-0">
               <h1 className="font-extrabold text-sm tracking-tight leading-tight">Webring Studio</h1>
               <p className="text-[10px] text-slate-400 truncate">Local SQLite • Static JSON v{WEBRING_SCHEMA_VERSION}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  const url = 'https://github.com/lnsCorey/webring-studio/issues';
+                  if (window.studioApi?.openExternal) {
+                    void window.studioApi.openExternal(url);
+                  } else {
+                    window.open(url, '_blank', 'noopener,noreferrer');
+                  }
+                }}
+                className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-indigo-300/90 hover:text-indigo-200 hover:underline transition"
+                title="Open Webring Studio GitHub Issues in your browser"
+              >
+                <span>Report an Issue</span>
+                <ExternalLink className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+              </button>
             </div>
           </div>
         </div>
