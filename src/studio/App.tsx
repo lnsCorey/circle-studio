@@ -99,6 +99,14 @@ import { DraftSteeringModal } from './DraftSteeringModal';
 import { SteeringRulesPanel } from './SteeringRulesPanel';
 import type { DraftAnnotationRecord, SteeringCategory, SteeringRuleRecord } from '../shared/annotations';
 import { SafetyControlsHelp } from './SafetyControlsHelp';
+import { TaskFirstHelp } from './TaskFirstHelp';
+import {
+  ADVANCED_ONLY_PUBLISH_SUBTABS,
+  fallbackTabForSimpleMode,
+  loadUiMode,
+  saveUiMode,
+  type UiMode,
+} from '../shared/copy';
 import { authMethodOf, HostKeyMismatchDialog, SftpHostKeyApi, SftpSecurityControls } from './SftpSecurityControls';
 
 /** Where GitHub creates a fine-grained token (the user picks the one repository there). */
@@ -1392,7 +1400,20 @@ export const App: React.FC = () => {
     | 'analytics'
     | 'adsense'
   >('deploy');
+  const [uiMode, setUiMode] = useState<UiMode>(loadUiMode);
+  const handleSetUiMode = (next: UiMode) => {
+    setUiMode(next);
+    saveUiMode(next);
+    if (next === 'simple') {
+      const safeTab = fallbackTabForSimpleMode(activeTab) as StudioTab;
+      if (safeTab !== activeTab) setActiveTab(safeTab);
+      if (ADVANCED_ONLY_PUBLISH_SUBTABS.has(publishSubTab)) {
+        setPublishSubTab('deploy');
+      }
+    }
+  };
   const [helpSection, setHelpSection] = useState<
+    | 'overview'
     | 'quickstart'
     | 'github-pages'
     | 'ftp-sftp'
@@ -1406,7 +1427,7 @@ export const App: React.FC = () => {
     | 'community-relay'
     | 'identity-recovery'
     | 'federation'
-  >('quickstart');
+  >('overview');
   const [bundle, setBundle] = useState<CompleteSiteBundle | null>(null);
   const [allFriends, setAllFriends] = useState<FriendConnection[]>([]);
   const [allItems, setAllItems] = useState<SharedItem[]>([]);
@@ -4447,8 +4468,105 @@ export const App: React.FC = () => {
           );
         })()}
 
-        {/* Scrollable Accordion Navigation */}
+        {/* Scrollable Navigation (Simple task-based vs Advanced full accordion) */}
         <nav aria-label="Studio navigation" className="flex-1 min-h-0 overflow-y-auto p-2.5 space-y-2">
+          {uiMode === 'simple' ? (
+            <div className="space-y-3">
+              {/* Primary 5 task groups */}
+              <div className="space-y-0.5">
+                <div className="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Your Social Space
+                </div>
+                {renderNavButton({
+                  id: 'feed',
+                  label: 'Home',
+                  icon: <Radio className="w-4 h-4 shrink-0" />,
+                  badge: networkFeed.length,
+                })}
+                {renderNavButton({
+                  id: 'items',
+                  label: 'Write & Share',
+                  icon: <MessageSquare className="w-4 h-4 shrink-0" />,
+                  badge: bundle.manifest.stats.itemCount,
+                })}
+                {renderNavButton({
+                  id: 'albums',
+                  label: 'Photos',
+                  icon: <Camera className="w-4 h-4 shrink-0" />,
+                  badge: bundle.manifest.stats.photoCount,
+                })}
+                {renderNavButton({
+                  id: 'friends',
+                  label: 'People',
+                  icon: <Users className="w-4 h-4 shrink-0" />,
+                  badge: allFriends.length,
+                  alert: friendNotices.length ? `${friendNotices.length} added you` : undefined,
+                })}
+                {renderNavButton({
+                  id: 'communities',
+                  label: 'Communities',
+                  icon: <Globe className="w-4 h-4 shrink-0" />,
+                  badge: webringHubs.length,
+                })}
+              </div>
+
+              <div className="pt-2 border-t border-slate-800/80 space-y-0.5">
+                <div className="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  My Website
+                </div>
+                {renderNavButton({
+                  id: 'profile',
+                  label: 'My Profile',
+                  icon: <UserCheck className="w-4 h-4 shrink-0" />,
+                })}
+                {renderNavButton({
+                  id: 'preview',
+                  label: 'Site Design',
+                  icon: <Compass className="w-4 h-4 shrink-0" />,
+                })}
+                {renderNavButton({
+                  id: 'publish',
+                  label: 'Put Online',
+                  icon: <UploadCloud className="w-4 h-4 shrink-0" />,
+                })}
+                <div className="px-1 pt-1">{renderAutoPublishPill()}</div>
+              </div>
+
+              <div className="pt-2 border-t border-slate-800/80 space-y-0.5">
+                <div className="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Help &amp; Settings
+                </div>
+                {renderNavButton({
+                  id: 'help',
+                  label: 'How-To & Help',
+                  icon: <BookOpen className="w-4 h-4 shrink-0" />,
+                })}
+                {renderNavButton({
+                  id: 'mcp',
+                  label: 'Connect AI Assistant',
+                  icon: <Sparkles className="w-4 h-4 shrink-0" />,
+                  alert: mcpInfo?.pendingApprovals?.length
+                    ? `${mcpInfo.pendingApprovals.length} waiting for approval`
+                    : undefined,
+                })}
+                {renderNavButton({
+                  id: 'data',
+                  label: 'Backup & Data',
+                  icon: <Database className="w-4 h-4 shrink-0" />,
+                  alert:
+                    dbLimitLevel !== 'ok'
+                      ? 'Database size is approaching or over its configured limit'
+                      : undefined,
+                })}
+                {renderNavButton({
+                  id: 'studio-themes',
+                  label: 'Studio Themes',
+                  icon: <Palette className="w-4 h-4 shrink-0" />,
+                })}
+              </div>
+            </div>
+          ) : (
+            <>
           {/* Section 1: Social Site Management */}
           <div className="rounded-xl border border-slate-800/80 bg-slate-950/35 overflow-hidden">
             <button
@@ -4582,6 +4700,44 @@ export const App: React.FC = () => {
                 {settingsNavItems.map(renderNavButton)}
               </div>
             )}
+          </div>
+            </>
+          )}
+
+          {/* Simple / Advanced Mode Switcher */}
+          <div className="pt-2 border-t border-slate-800/80">
+            <div
+              className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-950/70 border border-slate-800/80 text-[11px] font-semibold"
+              role="group"
+              aria-label="Interface complexity mode"
+            >
+              <button
+                type="button"
+                aria-pressed={uiMode === 'simple'}
+                onClick={() => handleSetUiMode('simple')}
+                className={`py-1 rounded-lg transition ${
+                  uiMode === 'simple'
+                    ? 'bg-indigo-600 text-white shadow'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+                title="Clean everyday view for creators and personal social sites"
+              >
+                Simple
+              </button>
+              <button
+                type="button"
+                aria-pressed={uiMode === 'advanced'}
+                onClick={() => handleSetUiMode('advanced')}
+                className={`py-1 rounded-lg transition ${
+                  uiMode === 'advanced'
+                    ? 'bg-indigo-600 text-white shadow'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+                title="Show developer, Agent Persona, MCP, Federation, and JSON schema tools"
+              >
+                Advanced
+              </button>
+            </div>
           </div>
         </nav>
       </aside>
@@ -7980,17 +8136,27 @@ export const App: React.FC = () => {
                 ariaLabel="Publish and deployment sections"
                 activeId={publishSubTab}
                 onChange={setPublishSubTab}
-                tabs={[
-                  { id: 'deploy', label: 'Step-by-Step Deploy' },
-                  { id: 'schedule', label: 'Schedule' },
-                  { id: 'hubs', label: 'Webring Hubs', badge: webringHubs.length },
-                  { id: 'preflight', label: 'Preflight Setup' },
-                  { id: 'local', label: 'Local Folder Export' },
-                  { id: 'deploy-site', label: 'Deploy Site' },
-                  { id: 'comments', label: 'Real-Time Comments' },
-                  { id: 'analytics', label: 'Google Analytics' },
-                  { id: 'adsense', label: 'Google AdSense' },
-                ]}
+                tabs={
+                  uiMode === 'simple'
+                    ? [
+                        { id: 'deploy', label: 'Put Changes Online' },
+                        { id: 'schedule', label: 'Auto-Publish' },
+                        { id: 'hubs', label: 'Communities', badge: webringHubs.length },
+                        { id: 'deploy-site', label: 'Hosting Setup' },
+                        { id: 'comments', label: 'Comments & Threads' },
+                      ]
+                    : [
+                        { id: 'deploy', label: 'Step-by-Step Deploy' },
+                        { id: 'schedule', label: 'Schedule' },
+                        { id: 'hubs', label: 'Webring Hubs', badge: webringHubs.length },
+                        { id: 'preflight', label: 'Preflight Setup' },
+                        { id: 'local', label: 'Local Folder Export' },
+                        { id: 'deploy-site', label: 'Deploy Site' },
+                        { id: 'comments', label: 'Real-Time Comments' },
+                        { id: 'analytics', label: 'Google Analytics' },
+                        { id: 'adsense', label: 'Google AdSense' },
+                      ]
+                }
               />
 
               {publishSubTab === 'deploy' && (
@@ -10558,7 +10724,18 @@ export const App: React.FC = () => {
 
                 {/* Section Switcher Pills */}
                 <div className="flex flex-wrap gap-1.5 bg-slate-900 p-1.5 rounded-xl border border-slate-800">
-                  {(
+                  <button
+                    type="button"
+                    onClick={() => setHelpSection('overview')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                      helpSection === 'overview'
+                        ? 'bg-indigo-600 text-white shadow'
+                        : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                    }`}
+                  >
+                    How-To &amp; How It Works
+                  </button>
+                  {uiMode === 'advanced' && (
                     [
                       { id: 'quickstart', label: '1. Quickstart & Personas' },
                       { id: 'github-pages', label: '2. GitHub Pages Guide' },
@@ -10577,6 +10754,7 @@ export const App: React.FC = () => {
                   ).map((sec) => (
                     <button
                       key={sec.id}
+                      type="button"
                       onClick={() => setHelpSection(sec.id)}
                       className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
                         helpSection === sec.id
@@ -10587,10 +10765,40 @@ export const App: React.FC = () => {
                       {sec.label}
                     </button>
                   ))}
+                  {uiMode === 'simple' && helpSection !== 'overview' && (
+                    <span className="px-3 py-1.5 text-xs text-slate-400">
+                      Viewing technical guide — click <strong>How-To &amp; How It Works</strong> to return
+                    </span>
+                  )}
                 </div>
               </div>
 
-              {/* Quick Navigation Banner */}
+              {helpSection === 'overview' && (
+                <TaskFirstHelp
+                  uiMode={uiMode}
+                  onToggleUiMode={handleSetUiMode}
+                  onNavigateTab={(tab) => setActiveTab(tab as StudioTab)}
+                  onOpenTechnicalGuide={(secId) => setHelpSection(secId as typeof helpSection)}
+                  technicalGuides={[
+                    { id: 'quickstart', label: '1. Quickstart & Personas' },
+                    { id: 'github-pages', label: '2. GitHub Pages Guide' },
+                    { id: 'ftp-sftp', label: '3. FTP / SFTP Host Guide' },
+                    { id: 'addons', label: '4. Analytics & AdSense Add-Ons' },
+                    { id: 'mcp-agents', label: '5. AI Agent (MCP) Guide' },
+                    { id: 'privacy-faq', label: '6. Security & Privacy FAQ' },
+                    { id: 'webrings', label: '7. Webrings Guide' },
+                    { id: 'hubs', label: '8. Webring Hubs' },
+                    { id: 'security-storage', label: '9. Secure Storage & Proxy' },
+                    { id: 'safety-controls', label: '10. Safety Notices & Controls' },
+                    { id: 'community-relay', label: '11. Community Relay Hosting' },
+                    { id: 'identity-recovery', label: '12. Vaults & Social Recovery' },
+                    { id: 'federation', label: '13. Bluesky & Fediverse' },
+                  ]}
+                />
+              )}
+
+              {/* Quick Navigation Banner (shown for technical guides) */}
+              {helpSection !== 'overview' && (
               <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4 text-xs">
                 <div className="space-y-1">
                   <div className="text-slate-400">
@@ -10624,6 +10832,7 @@ export const App: React.FC = () => {
                   </button>
                 </div>
               </div>
+              )}
 
               {/* SECTION 1: QUICKSTART, MULTI-PERSONA, WALL POSTS & LOCAL TEST PREVIEW */}
               {helpSection === 'quickstart' && (
