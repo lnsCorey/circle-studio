@@ -8,6 +8,7 @@ import {
   generateToolsmithScript,
   listLocalLlmModels,
   LocalLlmConfigStore,
+  mcpToolsToOpenAiTools,
   parseGeneratedToolsmithResponse,
   probeLocalLlmProviders,
   runLocalLlmAgentTurn,
@@ -242,5 +243,14 @@ describe('Local LLM Agent Bridge (Ollama / LM Studio / OpenAI-compatible)', () =
     const inferred = parseGeneratedToolsmithResponse(jsOnly, 'Weekly friend digest');
     expect(inferred.capabilities).toEqual(['read:friends-feed', 'write:memory-note']);
     expect(inferred.description).toBe('Weekly friend digest');
+  });
+
+  it('keeps compacted OpenAI tool schemas well under a 4096-token local context budget', () => {
+    const compactTools = mcpToolsToOpenAiTools(mcp.getTools());
+    const serialized = JSON.stringify(compactTools);
+    expect(compactTools.length).toBeGreaterThanOrEqual(10);
+    expect(serialized).not.toContain('"personaId"');
+    // ~4 chars/token -> < 6,500 chars is ~1,600 tokens max, leaving >2,400 tokens free in a 4096-ctx model
+    expect(serialized.length).toBeLessThan(6500);
   });
 });
