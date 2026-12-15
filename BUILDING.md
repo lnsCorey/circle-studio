@@ -173,3 +173,13 @@ Share the `.dmg` files from `release/`: `-arm64.dmg` for Apple Silicon, and the 
 **Updates.** Testers don't get updates automatically yet: send them the new `.dmg`, and dragging it into Applications replaces the old version. Their personas and data are kept, because they live outside the app bundle.
 
 See the [electron-builder code signing documentation](https://www.electron.build/code-signing) for CI/CD workflows and hardware-token (EV) signing.
+
+---
+
+## Automated GitHub Pre-Release Builds
+
+The [`.github/workflows/release-builds.yml`](./.github/workflows/release-builds.yml) workflow builds **macOS** (`arm64` + `x64`), **Windows** (NSIS + portable), and **Linux** (`.AppImage`, `.deb`, `.pacman`) packages on GitHub-hosted runners and attaches them plus `SHA256SUMS.txt` to a **Draft Pre-release**:
+
+- **By tag:** Push a tag matching `v*` (for example `git tag v1.0.0-rc.2 && git push origin v1.0.0-rc.2`).
+- **Manually:** Open **Actions → Cross-Platform Release Builds → Run workflow**, optionally enter a `release_tag` (such as `v1.0.0-rc.2`), and run from any branch.
+- **Optional signing in CI:** Builds are unsigned by default. Adding `CSC_LINK` and `CSC_KEY_PASSWORD` (plus `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` for macOS) in **Repository Settings → Secrets and variables → Actions** automatically enables signing on subsequent runs.

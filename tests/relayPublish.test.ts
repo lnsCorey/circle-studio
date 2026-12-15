@@ -183,6 +183,28 @@ describe('Phase D: Community Relay Hosting (Zero-Trust Dumb Static Storage)', ()
         });
       }
 
+      if (method === 'POST' && url === `${relayUrl}/api/ext/relay/v1/release`) {
+        const pubPem = claimedKeys.get(body.handle);
+        const signable = {
+          action: 'release',
+          handle: body.handle,
+          timestamp: body.timestamp,
+        };
+        const ok =
+          Boolean(pubPem) &&
+          crypto.verify(
+            null,
+            Buffer.from(canonicalizeJson(signable), 'utf8'),
+            pubPem!,
+            Buffer.from(body.signature, 'base64url')
+          );
+        if (!ok) return jsonResponse(403, { ok: false, message: 'Bad release signature' });
+        const removedFiles = hostedFiles.size;
+        hostedFiles.clear();
+        claimedKeys.delete(body.handle);
+        return jsonResponse(200, { ok: true, handle: body.handle, removedFiles });
+      }
+
       return jsonResponse(404, { ok: false });
     });
 

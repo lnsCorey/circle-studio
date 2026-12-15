@@ -118,6 +118,15 @@ export function describeToolCall(name: string, args: Record<string, unknown>, ct
       const fields = Object.keys(args).filter((k) => k !== 'personaId');
       return fields.length ? `Change your profile (${fields.join(', ')}).` : 'Change your profile.';
     }
+    case 'webring_hub_library_publish': {
+      const title = str('title');
+      const hub = str('hubUrl');
+      return `Publish ${title ? quoted(title) : 'a document'} to the Hub Library${hub ? ` on ${hub}` : ''}.`;
+    }
+    case 'webring_set_now': {
+      const text = str('text');
+      return text ? `Set your "Now" status to ${quoted(text)}.` : 'Clear your "Now" status.';
+    }
     case 'webring_configure_analytics_addon':
       return args.enabled === false || args.clear === true
         ? 'Turn off Google Analytics on your published site.'
@@ -158,6 +167,25 @@ export function describeToolCall(name: string, args: Record<string, unknown>, ct
       return args.accept === false ? 'Ignore a friend notice someone sent you.' : 'Accept a friend notice someone sent you.';
     case 'webring_set_ring_member':
       return `${str('action') ? `${str('action').charAt(0).toUpperCase()}${str('action').slice(1)}` : 'Change'} ${str('siteUrl')} in your webring.`;
+    case 'webring_save_user_tool': {
+      const caps = Array.isArray(args.capabilities) ? args.capabilities.map(String).join(', ') : '';
+      return `Save the sandboxed tool ${quoted(str('name') || 'Untitled')}${caps ? ` with capabilities (${caps})` : ''}.`;
+    }
+    case 'webring_run_user_tool': {
+      const toolId = str('toolId');
+      const saved = toolId ? safe(() => db?.getUserTool(toolId)) : undefined;
+      const label = saved ? quoted(saved.name) : toolId ? quoted(toolId) : 'an inline script';
+      const caps = saved
+        ? saved.capabilities.join(', ')
+        : Array.isArray(args.capabilities)
+          ? args.capabilities.map(String).join(', ')
+          : '';
+      const effects: string[] = [];
+      if (args.applyMemoryNotes === true) effects.push('save emitted notes');
+      if (args.applyStaticBlocks === true) effects.push('update profile widgets/pages');
+      const effectSuffix = effects.length ? ` and ${effects.join(' & ')}` : '';
+      return `Run the sandboxed tool ${label}${caps ? ` (${caps})` : ''}${effectSuffix}.`;
+    }
     default:
       return `Run ${name}`;
   }

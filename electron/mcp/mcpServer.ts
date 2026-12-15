@@ -28,6 +28,12 @@ import {
   publishGitHubSite,
 } from '../services/setupService';
 import {
+  ALL_TOOL_CAPABILITIES,
+  executeSandboxedTool,
+  isValidToolCapability,
+  ToolCapability,
+} from '../services/toolExecutor';
+import {
   FriendVisibility,
   isValidAdSlotId,
   isValidGa4MeasurementId,
@@ -181,6 +187,7 @@ export const MCP_TOOL_TIERS: Record<string, McpToolTier> = {
   webring_get_setup_status: 'read',
   webring_check_live_site: 'read',
   webring_get_addons: 'read',
+  webring_list_user_tools: 'read',
 
   // Local-write tools
   webring_create_post: 'local-write',
@@ -206,6 +213,7 @@ export const MCP_TOOL_TIERS: Record<string, McpToolTier> = {
   webring_dismiss_friend_notice: 'local-write',
   webring_check_key_with_hubs: 'local-write',
   webring_start_preview_server: 'local-write',
+  webring_delete_user_tool: 'local-write',
 
   // Outward, destructive, or sensitive-path tools (require human confirmation)
   // Personas stay out of an agent's reach without a human: switching or creating one is outward
@@ -241,6 +249,8 @@ export const MCP_TOOL_TIERS: Record<string, McpToolTier> = {
   webring_set_hub_listing: 'outward',
   webring_set_ring_member: 'outward',
   webring_setup_github_site: 'outward',
+  webring_save_user_tool: 'outward',
+  webring_run_user_tool: 'outward',
 };
 
 export function getMcpToolTier(name: string, args?: Record<string, unknown>): McpToolTier {
@@ -1872,6 +1882,115 @@ export class WebringMcpServer {
           },
         },
       },
+      {
+        name: 'webring_list_user_tools',
+        description:
+          'List all local-only sandboxed JavaScript tools (Toolsmith scripts) saved for this persona.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            personaId: personaIdProp,
+          },
+        },
+      },
+      {
+        name: 'webring_save_user_tool',
+        description:
+          'Save or update a local-only sandboxed JavaScript tool (Toolsmith script) with explicit least-privilege capabilities. Requires human approval.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            personaId: personaIdProp,
+            id: {
+              type: 'string',
+              description: 'Optional existing tool ID to update; omit to create a new tool.',
+            },
+            name: {
+              type: 'string',
+              description: 'Short human-readable name for the tool.',
+            },
+            description: {
+              type: 'string',
+              description: 'What this tool computes or transforms.',
+            },
+            code: {
+              type: 'string',
+              description:
+                'Pure JavaScript body executed inside QuickJS-WASM. Receives `input` and capability-scoped `studio` globals; return a JSON-serializable result.',
+            },
+            capabilities: {
+              type: 'array',
+              items: {
+                type: 'string',
+                enum: [...ALL_TOOL_CAPABILITIES],
+              },
+              description:
+                'Explicit list of capabilities granted to this tool (e.g. read:profile, read:own-items, read:friends-feed, write:memory-note, write:draft-post, emit:static-block).',
+            },
+          },
+          required: ['name', 'code', 'capabilities'],
+        },
+      },
+      {
+        name: 'webring_run_user_tool',
+        description:
+          'Execute a saved or inline JavaScript tool inside the isolated QuickJS-WASM sandbox (zero Node/FS/network access, 32 MB RAM & CPU timeout). Requires human approval.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            personaId: personaIdProp,
+            toolId: {
+              type: 'string',
+              description: 'ID of a saved user tool to execute. Mutually exclusive with inline `code`.',
+            },
+            code: {
+              type: 'string',
+              description: 'Inline JavaScript code to run if `toolId` is not provided.',
+            },
+            capabilities: {
+              type: 'array',
+              items: {
+                type: 'string',
+                enum: [...ALL_TOOL_CAPABILITIES],
+              },
+              description: 'Explicit capabilities to grant when running inline `code`.',
+            },
+            input: {
+              type: 'object',
+              description: 'Optional JSON input object exposed as the `input` global inside the sandbox.',
+            },
+            timeoutMs: {
+              type: 'number',
+              description: 'Optional CPU timeout in milliseconds (default 3000, max 10000).',
+            },
+            applyMemoryNotes: {
+              type: 'boolean',
+              description:
+                'If true and the tool has write:memory-note capability, persist emitted notes to SQLite (default false: preview only).',
+            },
+            applyStaticBlocks: {
+              type: 'boolean',
+              description:
+                'If true and the tool has emit:static-block capability, apply emitted blocks to profile layout widgets or standalone /pages/<slug>/index.html subpages (default false: preview only).',
+            },
+          },
+        },
+      },
+      {
+        name: 'webring_delete_user_tool',
+        description: 'Delete a saved local-only Toolsmith script by ID.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            personaId: personaIdProp,
+            toolId: {
+              type: 'string',
+              description: 'ID of the saved user tool to delete.',
+            },
+          },
+          required: ['toolId'],
+        },
+      },
     ];
   }
 
@@ -3466,6 +3585,103 @@ export class WebringMcpServer {
           summary = `Configured Google AdSense add-on (${
             nextEnabled ? normalizedPubId : 'disabled'
           }) for ${ctx.persona.displayName}`;
+          break;
+        }
+        case 'webring_list_user_tools': {
+          const ctx = this.resolveContext(args);
+          const tools = ctx.db.listUserTools();
+          resultData = { count: tools.length, tools };
+          summary = `Listed ${tools.length} Toolsmith tool(s) for ${ctx.persona.displayName}`;
+          break;
+        }
+        case 'webring_save_user_tool': {
+          const ctx = this.resolveContext(args);
+          const name = String(args.name || '').trim();
+          const code = String(args.code || '');
+          const description = typeof args.description === 'string' ? args.description : '';
+          const rawCaps = Array.isArray(args.capabilities) ? args.capabilities : [];
+          const invalidCap = rawCaps.find((c) => !isValidToolCapability(c));
+          if (invalidCap !== undefined) {
+            throw new Error(`Invalid capability "${String(invalidCap)}".`);
+          }
+          const saved = ctx.db.saveUserTool({
+            id: typeof args.id === 'string' ? args.id : undefined,
+            name,
+            description,
+            code,
+            capabilities: rawCaps as ToolCapability[],
+          });
+          resultData = { tool: saved };
+          summary = `Saved Toolsmith tool "${saved.name}" (${saved.id}) for ${ctx.persona.displayName}`;
+          break;
+        }
+        case 'webring_run_user_tool': {
+          const ctx = this.resolveContext(args);
+          const toolId = typeof args.toolId === 'string' ? args.toolId.trim() : '';
+          let code = '';
+          let capabilities: ToolCapability[] = [];
+          let toolName = 'inline script';
+
+          if (toolId) {
+            const saved = ctx.db.getUserTool(toolId);
+            if (!saved) {
+              throw new Error(`User tool "${toolId}" not found.`);
+            }
+            code = saved.code;
+            capabilities = saved.capabilities;
+            toolName = saved.name;
+          } else {
+            code = String(args.code || '');
+            if (!code.trim()) {
+              throw new Error('Provide either toolId or inline code.');
+            }
+            const rawCaps = Array.isArray(args.capabilities) ? args.capabilities : [];
+            const invalidCap = rawCaps.find((c) => !isValidToolCapability(c));
+            if (invalidCap !== undefined) {
+              throw new Error(`Invalid capability "${String(invalidCap)}".`);
+            }
+            capabilities = rawCaps as ToolCapability[];
+          }
+
+          const input =
+            args.input && typeof args.input === 'object' && !Array.isArray(args.input)
+              ? (args.input as Record<string, unknown>)
+              : {};
+          const timeoutMs =
+            typeof args.timeoutMs === 'number' && Number.isFinite(args.timeoutMs)
+              ? args.timeoutMs
+              : undefined;
+          const applyMemoryNotes = args.applyMemoryNotes === true;
+          const applyStaticBlocks = args.applyStaticBlocks === true;
+
+          const execResult = await executeSandboxedTool(ctx.db, {
+            code,
+            capabilities,
+            input,
+            toolId: toolId || undefined,
+            timeoutMs,
+            applyMemoryNotes,
+            applyStaticBlocks,
+          });
+          if (toolId) {
+            ctx.db.recordUserToolRun(toolId);
+          }
+
+          resultData = execResult;
+          summary = `Ran Toolsmith tool "${toolName}" (${execResult.ok ? 'ok' : 'error'}, ${execResult.durationMs}ms) for ${ctx.persona.displayName}`;
+          break;
+        }
+        case 'webring_delete_user_tool': {
+          const ctx = this.resolveContext(args);
+          const toolId = String(args.toolId || '').trim();
+          if (!toolId) {
+            throw new Error('toolId is required.');
+          }
+          const deleted = ctx.db.deleteUserTool(toolId);
+          resultData = { deleted, toolId };
+          summary = deleted
+            ? `Deleted Toolsmith tool ${toolId} for ${ctx.persona.displayName}`
+            : `Toolsmith tool ${toolId} not found for ${ctx.persona.displayName}`;
           break;
         }
 

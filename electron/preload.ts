@@ -338,6 +338,23 @@ contextBridge.exposeInMainWorld('studioApi', {
     ipcRenderer.invoke('studio:memory-notes-update', id, updates),
   deleteMemoryNote: (id: string) => ipcRenderer.invoke('studio:memory-notes-delete', id),
   promoteMemoryNote: (id: string) => ipcRenderer.invoke('studio:memory-notes-promote', id),
+  // Toolsmith (Sandboxed QuickJS-WASM user tools & static subpages)
+  listUserTools: () => ipcRenderer.invoke('studio:tools-list'),
+  saveUserTool: (input: Record<string, unknown>) => ipcRenderer.invoke('studio:tools-save', input),
+  deleteUserTool: (toolId: string) => ipcRenderer.invoke('studio:tools-delete', toolId),
+  runUserTool: (opts: Record<string, unknown>) => ipcRenderer.invoke('studio:tools-run', opts),
+  listToolPages: () => ipcRenderer.invoke('studio:tool-pages-list'),
+  deleteToolPage: (slug: string) => ipcRenderer.invoke('studio:tool-pages-delete', slug),
+  // Local LLM Agent Bridge (Ollama / LM Studio / OpenAI-compatible)
+  getLocalLlmConfig: () => ipcRenderer.invoke('studio:local-llm-get-config'),
+  saveLocalLlmConfig: (patch: Record<string, unknown>) =>
+    ipcRenderer.invoke('studio:local-llm-save-config', patch),
+  probeLocalLlmProviders: () => ipcRenderer.invoke('studio:local-llm-probe'),
+  listLocalLlmModels: (opts?: Record<string, unknown>) =>
+    ipcRenderer.invoke('studio:local-llm-models', opts),
+  chatLocalLlm: (opts: Record<string, unknown>) => ipcRenderer.invoke('studio:local-llm-chat', opts),
+  generateToolWithLocalLlm: (prompt: string) =>
+    ipcRenderer.invoke('studio:local-llm-generate-tool', prompt),
   listDraftAnnotations: (opts?: Record<string, unknown>) =>
     ipcRenderer.invoke('studio:steering-annotations-list', opts),
   saveDraftAnnotationsBatch: (input: Record<string, unknown>) =>

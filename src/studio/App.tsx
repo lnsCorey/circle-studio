@@ -34,6 +34,18 @@ import {
   WorkspaceScopedTokensPanel,
 } from './WorkspacesManagerPanel';
 import { SiteDesignPanel } from './SiteDesignPanel';
+import {
+  ToolExecutionResultView,
+  ToolPageView,
+  ToolsmithPanel,
+  UserToolView,
+} from './ToolsmithPanel';
+import {
+  LocalLlmConfigView,
+  LocalLlmPanel,
+  LocalLlmProbeResultView,
+  LocalLlmTurnResultView,
+} from './LocalLlmPanel';
 import { ItemEdit, ItemEditor } from './ItemEditor';
 import { matchesFeedSearch } from './studioFilters';
 import { HorizontalTabs } from './HorizontalTabs';
@@ -99,6 +111,14 @@ import { DraftSteeringModal } from './DraftSteeringModal';
 import { SteeringRulesPanel } from './SteeringRulesPanel';
 import type { DraftAnnotationRecord, SteeringCategory, SteeringRuleRecord } from '../shared/annotations';
 import { SafetyControlsHelp } from './SafetyControlsHelp';
+import { TaskFirstHelp } from './TaskFirstHelp';
+import {
+  ADVANCED_ONLY_PUBLISH_SUBTABS,
+  fallbackTabForSimpleMode,
+  loadUiMode,
+  saveUiMode,
+  type UiMode,
+} from '../shared/copy';
 import { authMethodOf, HostKeyMismatchDialog, SftpHostKeyApi, SftpSecurityControls } from './SftpSecurityControls';
 
 /** Where GitHub creates a fine-grained token (the user picks the one repository there). */
@@ -553,6 +573,8 @@ function openLiveSite(siteUrl: string, publishedAt: string): void {
 
 type FeedScope = 'friends' | 'circle' | 'everyone' | 'me' | 'saved';
 const FEED_SCOPE_KEY = 'webring-studio.feedScope';
+type FeedAudienceFilter = 'all' | 'public' | 'friends';
+const FEED_AUDIENCE_KEY = 'webring-studio.feedAudience';
 
 function loadFeedScope(): FeedScope {
   try {
@@ -560,6 +582,15 @@ function loadFeedScope(): FeedScope {
     return stored === 'circle' || stored === 'everyone' || stored === 'me' || stored === 'saved' ? stored : 'friends';
   } catch {
     return 'friends';
+  }
+}
+
+function loadFeedAudienceFilter(): FeedAudienceFilter {
+  try {
+    const stored = window.localStorage.getItem(FEED_AUDIENCE_KEY);
+    return stored === 'public' || stored === 'friends' ? stored : 'all';
+  } catch {
+    return 'all';
   }
 }
 
@@ -578,6 +609,8 @@ interface NetworkFeedEntry {
   tags: string[];
   createdAt: string;
   verifiedSignature: boolean;
+  /** 'public' (default) or 'friends' (encrypted Friends-Only post). */
+  audience?: 'public' | 'friends';
   /** Photo rows: the canonical URL of their album. */
   albumUrl?: string;
   /** Album rows: how many photos, how many are new, and up to 3 thumbnails for the card. */
@@ -1189,6 +1222,31 @@ declare global {
       updateMemoryNote?: (id: string, updates: Record<string, unknown>) => Promise<MemoryNoteView | undefined>;
       deleteMemoryNote?: (id: string) => Promise<boolean>;
       promoteMemoryNote?: (id: string) => Promise<SharedItem>;
+      listUserTools?: () => Promise<UserToolView[]>;
+      saveUserTool?: (input: Record<string, unknown>) => Promise<UserToolView>;
+      deleteUserTool?: (toolId: string) => Promise<boolean>;
+      runUserTool?: (opts: Record<string, unknown>) => Promise<ToolExecutionResultView>;
+      listToolPages?: () => Promise<ToolPageView[]>;
+      deleteToolPage?: (slug: string) => Promise<boolean>;
+      getLocalLlmConfig?: () => Promise<LocalLlmConfigView>;
+      saveLocalLlmConfig?: (patch: Record<string, unknown>) => Promise<LocalLlmConfigView>;
+      probeLocalLlmProviders?: () => Promise<LocalLlmProbeResultView[]>;
+      listLocalLlmModels?: (opts?: Record<string, unknown>) => Promise<string[]>;
+      chatLocalLlm?: (opts: Record<string, unknown>) => Promise<LocalLlmTurnResultView>;
+      generateToolWithLocalLlm?: (prompt: string) => Promise<{
+        name: string;
+        description: string;
+        capabilities: Array<
+          | 'read:profile'
+          | 'read:own-items'
+          | 'read:friends-feed'
+          | 'write:memory-note'
+          | 'write:draft-post'
+          | 'emit:static-block'
+        >;
+        code: string;
+        inputJson: string;
+      }>;
       listDraftAnnotations?: (opts?: Record<string, unknown>) => Promise<DraftAnnotationRecord[]>;
       saveDraftAnnotationsBatch?: (input: Record<string, unknown>) => Promise<DraftAnnotationRecord[]>;
       listSteeringRules?: (opts?: Record<string, unknown>) => Promise<SteeringRuleRecord[]>;
@@ -1221,6 +1279,7 @@ const ALL_STUDIO_TABS = [
   'schemas',
   'publish',
   'mcp',
+  'toolsmith',
   'help',
   'data',
   'studio-themes',
@@ -1250,7 +1309,10 @@ export const App: React.FC = () => {
     } catch {
       // ignore storage errors
     }
-    return resolveInitialStudioTab(pref, lastTab, ALL_STUDIO_TABS, 'dashboard');
+    const initialMode = loadUiMode();
+    const defaultTab: StudioTab = initialMode === 'simple' ? 'feed' : 'dashboard';
+    const resolved = resolveInitialStudioTab(pref, lastTab, ALL_STUDIO_TABS, defaultTab);
+    return initialMode === 'simple' ? (fallbackTabForSimpleMode(resolved) as StudioTab) : resolved;
   });
   useEffect(() => {
     try {
@@ -1380,7 +1442,20 @@ export const App: React.FC = () => {
     | 'analytics'
     | 'adsense'
   >('deploy');
+  const [uiMode, setUiMode] = useState<UiMode>(loadUiMode);
+  const handleSetUiMode = (next: UiMode) => {
+    setUiMode(next);
+    saveUiMode(next);
+    if (next === 'simple') {
+      const safeTab = fallbackTabForSimpleMode(activeTab) as StudioTab;
+      if (safeTab !== activeTab) setActiveTab(safeTab);
+      if (ADVANCED_ONLY_PUBLISH_SUBTABS.has(publishSubTab)) {
+        setPublishSubTab('deploy');
+      }
+    }
+  };
   const [helpSection, setHelpSection] = useState<
+    | 'overview'
     | 'quickstart'
     | 'github-pages'
     | 'ftp-sftp'
@@ -1394,9 +1469,10 @@ export const App: React.FC = () => {
     | 'community-relay'
     | 'identity-recovery'
     | 'federation'
-  >('quickstart');
+  >('overview');
   const [bundle, setBundle] = useState<CompleteSiteBundle | null>(null);
   const [allFriends, setAllFriends] = useState<FriendConnection[]>([]);
+  const [allItems, setAllItems] = useState<SharedItem[]>([]);
   const [allEndorsements, setAllEndorsements] = useState<EndorsementItem[]>([]);
   const [networkFeed, setNetworkFeed] = useState<NetworkFeedEntry[]>([]);
   const [openFeedAlbum, setOpenFeedAlbum] = useState<{ album: NetworkFeedEntry; photos: NetworkFeedEntry[] } | null>(null);
@@ -1443,6 +1519,15 @@ export const App: React.FC = () => {
   const [incomingFriendNotice, setIncomingFriendNotice] = useState<{ link: string; at: number } | null>(null);
   const [pendingHubAuth, setPendingHubAuth] = useState<HubAuthRequestView | null>(null);
   const [feedScope, setFeedScopeState] = useState<FeedScope>(loadFeedScope);
+  const [feedAudienceFilter, setFeedAudienceFilterState] = useState<FeedAudienceFilter>(loadFeedAudienceFilter);
+  const setFeedAudienceFilter = (next: FeedAudienceFilter) => {
+    setFeedAudienceFilterState(next);
+    try {
+      window.localStorage.setItem(FEED_AUDIENCE_KEY, next);
+    } catch {
+      // ignore
+    }
+  };
   const [feedRanking, setFeedRankingState] = useState<FeedRankingConfig>(() => ({ ...DEFAULT_FEED_RANKING }));
   const [keyBackupStatus, setKeyBackupStatus] = useState<KeyBackupStatusView | null>(null);
   useEffect(() => {
@@ -1654,7 +1739,7 @@ export const App: React.FC = () => {
 
   // Schema Inspector state
   const [selectedSchemaFile, setSelectedSchemaFile] = useState<
-    'manifest' | 'did' | 'profile' | 'albums' | 'items' | 'connections'
+    'manifest' | 'did' | 'profile' | 'albums' | 'items' | 'connections' | 'friendsFeed'
   >('manifest');
 
   // GitHub Pages Deploy state
@@ -2103,6 +2188,7 @@ export const App: React.FC = () => {
     }
     setBundle(data.bundle);
     setAllFriends(data.allFriends || []);
+    setAllItems(Array.isArray(data.allItems) ? data.allItems : (data.bundle?.items?.items || []));
     setAllEndorsements(data.allEndorsements || []);
     setNetworkFeed(data.networkFeed || []);
     setSavedPosts(data.savedPosts || []);
@@ -3891,7 +3977,7 @@ export const App: React.FC = () => {
   // Your own posts and photos, in the feed's shape. Built for display only: friends' entries come
   // from crawled, verified data, and yours are never mixed into that store.
   const myFeedEntries: NetworkFeedEntry[] = [
-    ...bundle.items.items
+    ...(allItems.length > 0 ? allItems : bundle.items.items)
       .filter((item) => item.type !== 'comment')
       .map((item) => ({
         id: `mine-${item.id}`,
@@ -3899,6 +3985,7 @@ export const App: React.FC = () => {
         friendName: bundle.profile.displayName,
         friendAvatarUrl: bundle.profile.avatarUrl,
         friendDid: bundle.profile.did,
+        audience: (item.audience === 'friends' ? 'friends' : 'public') as 'public' | 'friends',
         entryType: item.type,
         title: item.title,
         canonicalUrl: item.canonicalUrl,
@@ -3981,7 +4068,7 @@ export const App: React.FC = () => {
     circleFriends.map((f) => f.siteUrl.trim().replace(/\/+$/, '').toLowerCase())
   );
 
-  const rawVisibleFeed = (
+  const scopeFilteredFeed = (
     feedScope === 'saved'
       ? []
       : feedScope === 'circle'
@@ -3994,6 +4081,13 @@ export const App: React.FC = () => {
             ? myFeedEntries
             : [...networkFeed, ...myFeedEntries]
   ).filter((entry) => entry.entryType !== 'comment');
+  const privateInScopeCount = scopeFilteredFeed.filter((entry) => entry.audience === 'friends').length;
+  const rawVisibleFeed =
+    feedAudienceFilter === 'all'
+      ? scopeFilteredFeed
+      : feedAudienceFilter === 'friends'
+        ? scopeFilteredFeed.filter((entry) => entry.audience === 'friends')
+        : scopeFilteredFeed.filter((entry) => entry.audience !== 'friends');
   const rankedVisibleFeed = rankFeedEntries(rawVisibleFeed, rankingContext, feedRanking);
   const allScopedFeed = rankedVisibleFeed.map((r) => r.entry);
   const trimmedFeedSearch = feedSearchQuery.trim();
@@ -4186,6 +4280,11 @@ export const App: React.FC = () => {
       badge: mcpInfo?.status.toolCount || 24,
       alert: mcpInfo?.pendingApprovals?.length ? `${mcpInfo.pendingApprovals.length} waiting for approval` : undefined,
     },
+    {
+      id: 'toolsmith',
+      label: 'Toolsmith',
+      icon: <Code2 className="w-4 h-4 shrink-0" />,
+    },
   ];
   const helpNavItem: NavItem = {
     id: 'help',
@@ -4276,6 +4375,21 @@ export const App: React.FC = () => {
         return bundle.items;
       case 'connections':
         return bundle.connections;
+      case 'friendsFeed': {
+        if (bundle.friendsFeed) return bundle.friendsFeed;
+        const mutualWithKeys = allFriends.filter(
+          (f) => f.connectionState === 'friend' && Boolean(f.x25519PublicKey)
+        ).length;
+        return {
+          emitted: false,
+          endpoint: '/api/friends-feed.enc.json',
+          mutualFriendsWithEncryptionKeys: mutualWithKeys,
+          note:
+            mutualWithKeys === 0
+              ? 'Not emitted yet: complete a Mutual Friend Handshake (so at least one friend has a pinned X25519 key) and publish at least one Friends-Only post.'
+              : 'Not emitted yet: publish at least one post with Audience set to Friends Only to generate this encrypted static envelope.',
+        };
+      }
     }
   };
 
@@ -4292,10 +4406,41 @@ export const App: React.FC = () => {
         {/* Compact Brand Header */}
         <div className="px-4 py-3 border-b border-slate-800 shrink-0">
           <div className="flex items-center gap-3">
-            <img src="./logo-mark.png" alt="" className="w-16 h-16 shrink-0" />
+            <button
+              type="button"
+              onClick={() => {
+                const url = 'https://studio.lines2code.com/';
+                if (window.studioApi?.openExternal) {
+                  void window.studioApi.openExternal(url);
+                } else {
+                  window.open(url, '_blank', 'noopener,noreferrer');
+                }
+              }}
+              className="shrink-0 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/70 hover:opacity-90 transition cursor-pointer"
+              title="Visit Webring Studio website (studio.lines2code.com)"
+              aria-label="Open Webring Studio website"
+            >
+              <img src="./logo-mark.png" alt="Webring Studio" className="w-16 h-16 shrink-0" />
+            </button>
             <div className="min-w-0">
               <h1 className="font-extrabold text-sm tracking-tight leading-tight">Webring Studio</h1>
               <p className="text-[10px] text-slate-400 truncate">Local SQLite • Static JSON v{WEBRING_SCHEMA_VERSION}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  const url = 'https://github.com/lnsCorey/webring-studio/issues';
+                  if (window.studioApi?.openExternal) {
+                    void window.studioApi.openExternal(url);
+                  } else {
+                    window.open(url, '_blank', 'noopener,noreferrer');
+                  }
+                }}
+                className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-indigo-300/90 hover:text-indigo-200 hover:underline transition"
+                title="Open Webring Studio GitHub Issues in your browser"
+              >
+                <span>Report an Issue</span>
+                <ExternalLink className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+              </button>
             </div>
           </div>
         </div>
@@ -4422,8 +4567,110 @@ export const App: React.FC = () => {
           );
         })()}
 
-        {/* Scrollable Accordion Navigation */}
+        {/* Scrollable Navigation (Simple task-based vs Advanced full accordion) */}
         <nav aria-label="Studio navigation" className="flex-1 min-h-0 overflow-y-auto p-2.5 space-y-2">
+          {uiMode === 'simple' ? (
+            <div className="space-y-3">
+              {/* Primary 5 task groups */}
+              <div className="space-y-0.5">
+                <div className="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Your Social Space
+                </div>
+                {renderNavButton({
+                  id: 'feed',
+                  label: 'Home',
+                  icon: <Radio className="w-4 h-4 shrink-0" />,
+                  badge: networkFeed.length,
+                })}
+                {renderNavButton({
+                  id: 'dashboard',
+                  label: 'Dashboard',
+                  icon: <LayoutDashboard className="w-4 h-4 shrink-0" />,
+                })}
+                {renderNavButton({
+                  id: 'items',
+                  label: 'Write & Share',
+                  icon: <MessageSquare className="w-4 h-4 shrink-0" />,
+                  badge: bundle.manifest.stats.itemCount,
+                })}
+                {renderNavButton({
+                  id: 'albums',
+                  label: 'Photos',
+                  icon: <Camera className="w-4 h-4 shrink-0" />,
+                  badge: bundle.manifest.stats.photoCount,
+                })}
+                {renderNavButton({
+                  id: 'friends',
+                  label: 'People',
+                  icon: <Users className="w-4 h-4 shrink-0" />,
+                  badge: allFriends.length,
+                  alert: friendNotices.length ? `${friendNotices.length} added you` : undefined,
+                })}
+                {renderNavButton({
+                  id: 'communities',
+                  label: 'Communities',
+                  icon: <Globe className="w-4 h-4 shrink-0" />,
+                  badge: webringHubs.length,
+                })}
+              </div>
+
+              <div className="pt-2 border-t border-slate-800/80 space-y-0.5">
+                <div className="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  My Website
+                </div>
+                {renderNavButton({
+                  id: 'profile',
+                  label: 'My Profile',
+                  icon: <UserCheck className="w-4 h-4 shrink-0" />,
+                })}
+                {renderNavButton({
+                  id: 'preview',
+                  label: 'Site Design',
+                  icon: <Compass className="w-4 h-4 shrink-0" />,
+                })}
+                {renderNavButton({
+                  id: 'publish',
+                  label: 'Put Online',
+                  icon: <UploadCloud className="w-4 h-4 shrink-0" />,
+                })}
+                <div className="px-1 pt-1">{renderAutoPublishPill()}</div>
+              </div>
+
+              <div className="pt-2 border-t border-slate-800/80 space-y-0.5">
+                <div className="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Help &amp; Settings
+                </div>
+                {renderNavButton({
+                  id: 'help',
+                  label: 'How-To & Help',
+                  icon: <BookOpen className="w-4 h-4 shrink-0" />,
+                })}
+                {renderNavButton({
+                  id: 'mcp',
+                  label: 'Connect AI Assistant',
+                  icon: <Sparkles className="w-4 h-4 shrink-0" />,
+                  alert: mcpInfo?.pendingApprovals?.length
+                    ? `${mcpInfo.pendingApprovals.length} waiting for approval`
+                    : undefined,
+                })}
+                {renderNavButton({
+                  id: 'data',
+                  label: 'Backup & Data',
+                  icon: <Database className="w-4 h-4 shrink-0" />,
+                  alert:
+                    dbLimitLevel !== 'ok'
+                      ? 'Database size is approaching or over its configured limit'
+                      : undefined,
+                })}
+                {renderNavButton({
+                  id: 'studio-themes',
+                  label: 'Studio Themes',
+                  icon: <Palette className="w-4 h-4 shrink-0" />,
+                })}
+              </div>
+            </div>
+          ) : (
+            <>
           {/* Section 1: Social Site Management */}
           <div className="rounded-xl border border-slate-800/80 bg-slate-950/35 overflow-hidden">
             <button
@@ -4557,6 +4804,44 @@ export const App: React.FC = () => {
                 {settingsNavItems.map(renderNavButton)}
               </div>
             )}
+          </div>
+            </>
+          )}
+
+          {/* Simple / Advanced Mode Switcher */}
+          <div className="pt-2 border-t border-slate-800/80">
+            <div
+              className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-950/70 border border-slate-800/80 text-[11px] font-semibold"
+              role="group"
+              aria-label="Interface complexity mode"
+            >
+              <button
+                type="button"
+                aria-pressed={uiMode === 'simple'}
+                onClick={() => handleSetUiMode('simple')}
+                className={`py-1 rounded-lg transition ${
+                  uiMode === 'simple'
+                    ? 'bg-indigo-600 text-white shadow'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+                title="Clean everyday view for creators and personal social sites"
+              >
+                Simple
+              </button>
+              <button
+                type="button"
+                aria-pressed={uiMode === 'advanced'}
+                onClick={() => handleSetUiMode('advanced')}
+                className={`py-1 rounded-lg transition ${
+                  uiMode === 'advanced'
+                    ? 'bg-indigo-600 text-white shadow'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+                title="Show developer, Agent Persona, MCP, Federation, and JSON schema tools"
+              >
+                Advanced
+              </button>
+            </div>
           </div>
         </nav>
       </aside>
@@ -5185,7 +5470,7 @@ export const App: React.FC = () => {
           {/* TAB 3: WALL POSTS, LIKES & SHARES (Chronological List + Engage Modal) */}
           {activeTab === 'items' && (
             <PostsLibraryView
-              items={bundle.items.items}
+              items={allItems.length > 0 ? allItems : bundle.items.items}
               endorsements={allEndorsements}
               friends={bundle.connections.friends}
               openComposeTrigger={openComposeTrigger}
@@ -6930,6 +7215,39 @@ export const App: React.FC = () => {
             </div>
           )}
 
+          {/* TAB 4D: TOOLSMITH (ADVANCED MODE SANDBOXED CODE EXECUTOR) */}
+          {activeTab === 'toolsmith' && (
+            <ToolsmithPanel
+              activePersonaId={activePersonaId}
+              onListTools={async () => (window.studioApi?.listUserTools ? window.studioApi.listUserTools() : [])}
+              onSaveTool={async (input) => {
+                if (!window.studioApi?.saveUserTool) throw new Error('Toolsmith save unavailable.');
+                return window.studioApi.saveUserTool(input);
+              }}
+              onDeleteTool={async (toolId) => {
+                if (!window.studioApi?.deleteUserTool) throw new Error('Toolsmith delete unavailable.');
+                return window.studioApi.deleteUserTool(toolId);
+              }}
+              onRunTool={async (opts) => {
+                if (!window.studioApi?.runUserTool) throw new Error('Toolsmith runner unavailable.');
+                return window.studioApi.runUserTool(opts);
+              }}
+              onListToolPages={async () => (window.studioApi?.listToolPages ? window.studioApi.listToolPages() : [])}
+              onDeleteToolPage={async (slug) => {
+                if (!window.studioApi?.deleteToolPage) throw new Error('Tool page delete unavailable.');
+                return window.studioApi.deleteToolPage(slug);
+              }}
+              onGenerateWithLocalLlm={
+                window.studioApi?.generateToolWithLocalLlm
+                  ? async (prompt) => window.studioApi!.generateToolWithLocalLlm!(prompt)
+                  : undefined
+              }
+              onApplied={async () => {
+                await refreshStudioData();
+              }}
+            />
+          )}
+
           {/* TAB 5: NEIGHBORHOOD FEED (PULL FEDERATION) */}
           {activeTab === 'feed' && (
             <div className="max-w-4xl mx-auto space-y-6">
@@ -6945,7 +7263,7 @@ export const App: React.FC = () => {
                   <div className="flex rounded-xl bg-slate-900 border border-slate-800 p-1 text-xs" role="tablist" aria-label="Show posts from">
                     {(
                       [
-                        ['friends', 'Friends only'],
+                        ['friends', 'Network'],
                         ['circle', `★ Your Circle${circleFriends.length ? ` (${circleFriends.length})` : ''}`],
                         ['everyone', 'Everyone'],
                         ['me', 'Just me'],
@@ -6966,6 +7284,37 @@ export const App: React.FC = () => {
                       </button>
                     ))}
                   </div>
+                  {feedScope !== 'saved' && (
+                    <div
+                      className="inline-flex rounded-xl bg-slate-900 border border-slate-800 p-1 text-xs"
+                      role="group"
+                      aria-label="Filter feed by post visibility"
+                    >
+                      {(
+                        [
+                          ['all', 'All'],
+                          ['public', '🌐 Public'],
+                          ['friends', `🔒 Private${privateInScopeCount ? ` (${privateInScopeCount})` : ''}`],
+                        ] as const
+                      ).map(([aud, label]) => (
+                        <button
+                          key={aud}
+                          type="button"
+                          aria-pressed={feedAudienceFilter === aud}
+                          onClick={() => setFeedAudienceFilter(aud)}
+                          className={`px-2.5 py-1.5 rounded-lg font-medium transition ${
+                            feedAudienceFilter === aud
+                              ? aud === 'friends'
+                                ? 'bg-emerald-600 text-white'
+                                : 'bg-indigo-600 text-white'
+                              : 'text-slate-400 hover:text-white'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   <label className="flex items-center gap-1.5 text-xs text-slate-400" title="How long friends' posts stay in your feed">
                     Keep
                     <select
@@ -7214,6 +7563,14 @@ export const App: React.FC = () => {
                                 · {entry.friendName}
                               </span>
                               {isAgentSiteUrl(entry.friendSiteUrl, entry.isMine) && renderStudioAgentBadge()}
+                              {entry.audience === 'friends' && (
+                                <span
+                                  aria-label="Friends-only encrypted post"
+                                  className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-200 border border-emerald-500/40 font-semibold shrink-0"
+                                >
+                                  🔒 Friends Only
+                                </span>
+                              )}
                               {relAge && (
                                 <time
                                   dateTime={entry.createdAt}
@@ -7268,6 +7625,14 @@ export const App: React.FC = () => {
                                   <div className="flex items-center gap-2 flex-wrap">
                                     <span className={`font-bold ${feedTextClasses.author}`}>{entry.friendName}</span>
                                     {isAgentSiteUrl(entry.friendSiteUrl, entry.isMine) && renderStudioAgentBadge()}
+                              {entry.audience === 'friends' && (
+                                <span
+                                  aria-label="Friends-only encrypted post"
+                                  className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-200 border border-emerald-500/40 font-semibold shrink-0"
+                                >
+                                  🔒 Friends Only
+                                </span>
+                              )}
                                     {relAge && (
                                       <time
                                         dateTime={entry.createdAt}
@@ -7291,6 +7656,15 @@ export const App: React.FC = () => {
                                         }
                                         compact
                                       />
+                                    )}
+                                    {entry.audience === 'friends' && (
+                                      <span
+                                        aria-label="Friends-only encrypted post"
+                                        title="End-to-end encrypted for mutual friends only"
+                                        className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-200 border border-emerald-500/40 font-semibold"
+                                      >
+                                        🔒 Friends Only
+                                      </span>
                                     )}
                                     {feedRanking.mode === 'ranked' && scoreBreakdownById.get(entry.id) && (
                                       <FeedScoreBadge
@@ -7506,7 +7880,14 @@ export const App: React.FC = () => {
                                 <MessageSquare className="w-3.5 h-3.5" /> Comment
                               </button>
                               <button
-                                onClick={() =>
+                                disabled={entry.audience === 'friends'}
+                                title={
+                                  entry.audience === 'friends'
+                                    ? 'Friends-Only encrypted posts cannot be publicly re-shared'
+                                    : 'Re-share this post to your public wall'
+                                }
+                                onClick={() => {
+                                  if (entry.audience === 'friends') return;
                                   handleIncomingDeepLink({
                                     action: 'share',
                                     targetUrl: entry.targetUrl,
@@ -7514,9 +7895,9 @@ export const App: React.FC = () => {
                                     authorName: entry.friendName,
                                     authorUrl: entry.friendSiteUrl,
                                     mediaUrl: entry.mediaUrl,
-                                  })
-                                }
-                                className="px-3 py-1.5 rounded-lg bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30 text-xs font-medium flex items-center gap-1"
+                                  });
+                                }}
+                                className="px-3 py-1.5 rounded-lg bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-medium flex items-center gap-1"
                               >
                                 <Repeat2 className="w-3.5 h-3.5" /> Re-share
                               </button>
@@ -7841,6 +8222,7 @@ export const App: React.FC = () => {
                       { id: 'albums', label: '/api/albums.json' },
                       { id: 'items', label: '/api/items.json' },
                       { id: 'connections', label: '/api/connections.json' },
+                      { id: 'friendsFeed', label: '🔒 /api/friends-feed.enc.json' },
                     ] as const
                   ).map((tab) => (
                     <button
@@ -7860,13 +8242,18 @@ export const App: React.FC = () => {
 
               <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
                 <div className="px-4 py-2.5 bg-slate-950 border-b border-slate-800 flex items-center justify-between text-xs font-mono text-slate-400">
-                  <span>Signed with Ed25519Signature2020 ({bundle.profile.did}#key-1)</span>
+                  <span>
+                    {selectedSchemaFile === 'friendsFeed'
+                      ? `E2EE (X25519 + AES-256-GCM) · Signed with Ed25519Signature2020 (${bundle.profile.did}#key-1)`
+                      : `Signed with Ed25519Signature2020 (${bundle.profile.did}#key-1)`}
+                  </span>
                   <button
-                    onClick={() => {
-                      navigator.clipboard.writeText(
+                    type="button"
+                    onClick={async () => {
+                      const ok = await copyTextReliably(
                         JSON.stringify(getSelectedSchemaJson(), null, 2)
                       );
-                      notify('Copied JSON document to clipboard!');
+                      notify(ok ? 'Copied JSON document to clipboard!' : 'Could not copy JSON to clipboard.');
                     }}
                     className="flex items-center gap-1 text-indigo-400 hover:text-indigo-300"
                   >
@@ -7909,17 +8296,27 @@ export const App: React.FC = () => {
                 ariaLabel="Publish and deployment sections"
                 activeId={publishSubTab}
                 onChange={setPublishSubTab}
-                tabs={[
-                  { id: 'deploy', label: 'Step-by-Step Deploy' },
-                  { id: 'schedule', label: 'Schedule' },
-                  { id: 'hubs', label: 'Webring Hubs', badge: webringHubs.length },
-                  { id: 'preflight', label: 'Preflight Setup' },
-                  { id: 'local', label: 'Local Folder Export' },
-                  { id: 'deploy-site', label: 'Deploy Site' },
-                  { id: 'comments', label: 'Real-Time Comments' },
-                  { id: 'analytics', label: 'Google Analytics' },
-                  { id: 'adsense', label: 'Google AdSense' },
-                ]}
+                tabs={
+                  uiMode === 'simple'
+                    ? [
+                        { id: 'deploy', label: 'Put Changes Online' },
+                        { id: 'schedule', label: 'Auto-Publish' },
+                        { id: 'hubs', label: 'Communities', badge: webringHubs.length },
+                        { id: 'deploy-site', label: 'Hosting Setup' },
+                        { id: 'comments', label: 'Comments & Threads' },
+                      ]
+                    : [
+                        { id: 'deploy', label: 'Step-by-Step Deploy' },
+                        { id: 'schedule', label: 'Schedule' },
+                        { id: 'hubs', label: 'Webring Hubs', badge: webringHubs.length },
+                        { id: 'preflight', label: 'Preflight Setup' },
+                        { id: 'local', label: 'Local Folder Export' },
+                        { id: 'deploy-site', label: 'Deploy Site' },
+                        { id: 'comments', label: 'Real-Time Comments' },
+                        { id: 'analytics', label: 'Google Analytics' },
+                        { id: 'adsense', label: 'Google AdSense' },
+                      ]
+                }
               />
 
               {publishSubTab === 'deploy' && (
@@ -9705,6 +10102,21 @@ export const App: React.FC = () => {
                 </div>
               </div>
 
+              {/* Built-In Local LLM Assistant (Ollama / LM Studio / OpenAI-compatible) */}
+              {window.studioApi?.getLocalLlmConfig && (
+                <LocalLlmPanel
+                  activePersonaName={bundle.profile.displayName}
+                  onGetConfig={() => window.studioApi!.getLocalLlmConfig!()}
+                  onSaveConfig={(patch) => window.studioApi!.saveLocalLlmConfig!(patch)}
+                  onProbe={() => window.studioApi!.probeLocalLlmProviders!()}
+                  onListModels={(opts) => window.studioApi!.listLocalLlmModels!(opts)}
+                  onChat={(opts) => window.studioApi!.chatLocalLlm!(opts)}
+                  onAfterTurn={async () => {
+                    await refreshStudioData();
+                  }}
+                />
+              )}
+
               {/* Agent Safety Controls & Pending Approvals */}
               <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-4">
@@ -10487,7 +10899,18 @@ export const App: React.FC = () => {
 
                 {/* Section Switcher Pills */}
                 <div className="flex flex-wrap gap-1.5 bg-slate-900 p-1.5 rounded-xl border border-slate-800">
-                  {(
+                  <button
+                    type="button"
+                    onClick={() => setHelpSection('overview')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                      helpSection === 'overview'
+                        ? 'bg-indigo-600 text-white shadow'
+                        : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                    }`}
+                  >
+                    How-To &amp; How It Works
+                  </button>
+                  {uiMode === 'advanced' && (
                     [
                       { id: 'quickstart', label: '1. Quickstart & Personas' },
                       { id: 'github-pages', label: '2. GitHub Pages Guide' },
@@ -10506,6 +10929,7 @@ export const App: React.FC = () => {
                   ).map((sec) => (
                     <button
                       key={sec.id}
+                      type="button"
                       onClick={() => setHelpSection(sec.id)}
                       className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
                         helpSection === sec.id
@@ -10516,10 +10940,40 @@ export const App: React.FC = () => {
                       {sec.label}
                     </button>
                   ))}
+                  {uiMode === 'simple' && helpSection !== 'overview' && (
+                    <span className="px-3 py-1.5 text-xs text-slate-400">
+                      Viewing technical guide — click <strong>How-To &amp; How It Works</strong> to return
+                    </span>
+                  )}
                 </div>
               </div>
 
-              {/* Quick Navigation Banner */}
+              {helpSection === 'overview' && (
+                <TaskFirstHelp
+                  uiMode={uiMode}
+                  onToggleUiMode={handleSetUiMode}
+                  onNavigateTab={(tab) => setActiveTab(tab as StudioTab)}
+                  onOpenTechnicalGuide={(secId) => setHelpSection(secId as typeof helpSection)}
+                  technicalGuides={[
+                    { id: 'quickstart', label: '1. Quickstart & Personas' },
+                    { id: 'github-pages', label: '2. GitHub Pages Guide' },
+                    { id: 'ftp-sftp', label: '3. FTP / SFTP Host Guide' },
+                    { id: 'addons', label: '4. Analytics & AdSense Add-Ons' },
+                    { id: 'mcp-agents', label: '5. AI Agent (MCP) Guide' },
+                    { id: 'privacy-faq', label: '6. Security & Privacy FAQ' },
+                    { id: 'webrings', label: '7. Webrings Guide' },
+                    { id: 'hubs', label: '8. Webring Hubs' },
+                    { id: 'security-storage', label: '9. Secure Storage & Proxy' },
+                    { id: 'safety-controls', label: '10. Safety Notices & Controls' },
+                    { id: 'community-relay', label: '11. Community Relay Hosting' },
+                    { id: 'identity-recovery', label: '12. Vaults & Social Recovery' },
+                    { id: 'federation', label: '13. Bluesky & Fediverse' },
+                  ]}
+                />
+              )}
+
+              {/* Quick Navigation Banner (shown for technical guides) */}
+              {helpSection !== 'overview' && (
               <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4 text-xs">
                 <div className="space-y-1">
                   <div className="text-slate-400">
@@ -10553,6 +11007,7 @@ export const App: React.FC = () => {
                   </button>
                 </div>
               </div>
+              )}
 
               {/* SECTION 1: QUICKSTART, MULTI-PERSONA, WALL POSTS & LOCAL TEST PREVIEW */}
               {helpSection === 'quickstart' && (

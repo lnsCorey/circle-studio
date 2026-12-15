@@ -33,6 +33,15 @@ import { McpHttpServer } from './mcp/mcpHttpServer';
 import { DEMO_PEER_FOLDER_NAME } from './db/legacyDemoContent';
 import { checkExportFolder, ExportFolderRefusedError } from './services/siteGenerator';
 import { spkiFingerprint, STORED_SECRET_PLACEHOLDER } from './db/database';
+import { executeSandboxedTool, isValidToolCapability, ToolCapability } from './services/toolExecutor';
+import {
+  generateToolsmithScript,
+  listLocalLlmModels,
+  LocalLlmConfigStore,
+  LocalLlmProvider,
+  probeLocalLlmProviders,
+  runLocalLlmAgentTurn,
+} from './services/localLlmAgent';
 import { AtprotoBridge } from './services/atprotoBridge';
 import {
   executePersonaCleanup,
@@ -894,6 +903,7 @@ function registerIpcHandlers() {
       activePersonaId: personaList.activePersonaId,
       personas: personaList.personas,
       bundle,
+      allItems: ctx.db.getItems(),
       allFriends: ctx.db.getFriends(),
       allEndorsements: ctx.db.getEndorsements(),
       profileWithSettings,
@@ -2381,6 +2391,115 @@ function registerIpcHandlers() {
   ipcMain.handle('studio:memory-notes-promote', (_e, id: string) =>
     personaManager.getActiveContext().db.promoteMemoryNoteToPost(String(id || ''))
   );
+  // Toolsmith: Local-only sandboxed JS tools & generated static Markdown subpages
+  ipcMain.handle('studio:tools-list', () => personaManager.getActiveContext().db.listUserTools());
+  ipcMain.handle('studio:tools-save', (_e, input: Record<string, unknown>) => {
+    const rawCaps = Array.isArray(input?.capabilities) ? input.capabilities : [];
+    const capabilities = rawCaps.filter(isValidToolCapability) as ToolCapability[];
+    return personaManager.getActiveContext().db.saveUserTool({
+      id: typeof input?.id === 'string' && input.id.trim() ? input.id.trim() : undefined,
+      name: String(input?.name || ''),
+      description: typeof input?.description === 'string' ? input.description : '',
+      code: String(input?.code || ''),
+      capabilities,
+    });
+  });
+  ipcMain.handle('studio:tools-delete', (_e, toolId: string) =>
+    personaManager.getActiveContext().db.deleteUserTool(String(toolId || ''))
+  );
+  ipcMain.handle('studio:tools-run', async (_e, opts: Record<string, unknown>) => {
+    const db = personaManager.getActiveContext().db;
+    const toolId = typeof opts?.toolId === 'string' ? opts.toolId.trim() : '';
+    let code = '';
+    let capabilities: ToolCapability[] = [];
+    if (toolId) {
+      const saved = db.getUserTool(toolId);
+      if (!saved) throw new Error(`Tool "${toolId}" not found.`);
+      code = saved.code;
+      capabilities = saved.capabilities;
+    } else {
+      code = String(opts?.code || '');
+      const rawCaps = Array.isArray(opts?.capabilities) ? opts.capabilities : [];
+      capabilities = rawCaps.filter(isValidToolCapability) as ToolCapability[];
+    }
+    const input =
+      opts?.input && typeof opts.input === 'object' && !Array.isArray(opts.input)
+        ? (opts.input as Record<string, unknown>)
+        : {};
+    const timeoutMs =
+      typeof opts?.timeoutMs === 'number' && Number.isFinite(opts.timeoutMs)
+        ? opts.timeoutMs
+        : undefined;
+    const result = await executeSandboxedTool(db, {
+      code,
+      capabilities,
+      input,
+      toolId: toolId || undefined,
+      timeoutMs,
+      applyMemoryNotes: opts?.applyMemoryNotes === true,
+      applyStaticBlocks: opts?.applyStaticBlocks === true,
+    });
+    if (toolId) db.recordUserToolRun(toolId);
+    return result;
+  });
+  ipcMain.handle('studio:tool-pages-list', () => personaManager.getActiveContext().db.listToolPages());
+  ipcMain.handle('studio:tool-pages-delete', (_e, slug: string) =>
+    personaManager.getActiveContext().db.deleteToolPage(String(slug || ''))
+  );
+  // Local LLM Agent Bridge (Ollama / LM Studio / OpenAI-compatible localhost server)
+  const localLlmStore = () => new LocalLlmConfigStore(app.getPath('userData'));
+  ipcMain.handle('studio:local-llm-get-config', () => localLlmStore().getConfig());
+  ipcMain.handle('studio:local-llm-save-config', (_e, patch: Record<string, unknown>) =>
+    localLlmStore().saveConfig({
+      provider: patch?.provider as LocalLlmProvider | undefined,
+      baseUrl: typeof patch?.baseUrl === 'string' ? patch.baseUrl : undefined,
+      model: typeof patch?.model === 'string' ? patch.model : undefined,
+      allowNonLoopback:
+        patch?.allowNonLoopback !== undefined ? Boolean(patch.allowNonLoopback) : undefined,
+      maxToolSteps:
+        typeof patch?.maxToolSteps === 'number' ? patch.maxToolSteps : undefined,
+      temperature:
+        typeof patch?.temperature === 'number' ? patch.temperature : undefined,
+      apiKey: typeof patch?.apiKey === 'string' ? patch.apiKey : undefined,
+    })
+  );
+  ipcMain.handle('studio:local-llm-probe', () => probeLocalLlmProviders());
+  ipcMain.handle('studio:local-llm-models', (_e, opts?: Record<string, unknown>) => {
+    const store = localLlmStore();
+    const cfg = store.getConfig();
+    const baseUrl = typeof opts?.baseUrl === 'string' && opts.baseUrl.trim() ? opts.baseUrl.trim() : cfg.baseUrl;
+    const allowNonLoopback =
+      opts?.allowNonLoopback !== undefined ? Boolean(opts.allowNonLoopback) : cfg.allowNonLoopback;
+    return listLocalLlmModels(baseUrl, {
+      allowNonLoopback,
+      apiKey: store.getDecryptedApiKey() || undefined,
+    });
+  });
+  ipcMain.handle('studio:local-llm-chat', async (_e, opts: Record<string, unknown>) => {
+    const store = localLlmStore();
+    const cfg = store.getConfig();
+    const userMessage = String(opts?.userMessage || '').trim();
+    if (!userMessage) {
+      throw new Error('Message is required.');
+    }
+    const history = Array.isArray(opts?.history)
+      ? (opts.history as Array<{ role: 'user' | 'assistant'; content: string }>)
+      : [];
+    const activePersonaId = personaManager.getActiveContext().persona.id;
+    return runLocalLlmAgentTurn(webringMcpServer, cfg, {
+      userMessage,
+      history,
+      personaId: activePersonaId,
+      apiKey: store.getDecryptedApiKey() || undefined,
+    });
+  });
+  ipcMain.handle('studio:local-llm-generate-tool', async (_e, prompt: string) => {
+    const store = localLlmStore();
+    const cfg = store.getConfig();
+    return generateToolsmithScript(cfg, String(prompt || ''), {
+      apiKey: store.getDecryptedApiKey() || undefined,
+    });
+  });
   // Phase 2 / Epic 2: Agent Draft Annotations & Steering Rules
   ipcMain.handle('studio:steering-annotations-list', (_e, opts?: { draftId?: string; status?: 'revision_requested' | 'resolved' | 'all' }) =>
     personaManager.getActiveContext().db.listDraftAnnotations(opts || {})

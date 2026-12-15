@@ -17,7 +17,9 @@ import {
   AlbumManifest,
   Appearance,
   AppearanceSchema,
+  DEFAULT_LAYOUT,
   LayoutBlock,
+  MAX_LAYOUT_BLOCKS,
   parseLayout,
   AlbumsDocument,
   albumDisplay,
@@ -106,6 +108,11 @@ import {
   sealSecret,
   SecretStorageUnavailableError,
 } from '../security/keyVault';
+import {
+  isValidToolCapability,
+  ToolCapability,
+  UserToolRecord,
+} from '../services/toolExecutor';
 import {
   DEMO_PEER_SITE_URL,
   LEGACY_DEMO_ALBUM,
@@ -223,6 +230,14 @@ function parseRotationUrls(value: unknown): string[] {
 
 export function albumManifestPath(albumId: string): string {
   return `media/albums/${albumId.replace(/[^a-zA-Z0-9_-]/g, '')}/manifest.json`;
+}
+
+export interface ToolPageRecord {
+  slug: string;
+  title: string;
+  markdown: string;
+  toolId?: string;
+  updatedAt: string;
 }
 
 /** Guided-setup bookkeeping for a persona (see `setupService.ts`). Never exported. */
@@ -1939,6 +1954,43 @@ export class StudioDatabase {
           `);
         },
       },
+      {
+        // Toolsmith Phase 1: Local-only sandboxed user/LLM tools (strictly per-persona, never exported).
+        version: 14,
+        name: 'user_tools',
+        up: () => {
+          this.db.exec(`
+            CREATE TABLE IF NOT EXISTS user_tools (
+              id TEXT PRIMARY KEY,
+              name TEXT NOT NULL,
+              description TEXT NOT NULL DEFAULT '',
+              code TEXT NOT NULL,
+              capabilities_json TEXT NOT NULL DEFAULT '[]',
+              created_at TEXT NOT NULL,
+              updated_at TEXT NOT NULL,
+              last_run_at TEXT
+            );
+            CREATE INDEX IF NOT EXISTS idx_user_tools_updated ON user_tools(updated_at DESC);
+          `);
+        },
+      },
+      {
+        // Toolsmith Phase 2: Tool-emitted standalone static Markdown pages (/pages/<slug>/index.html).
+        version: 15,
+        name: 'tool_pages',
+        up: () => {
+          this.db.exec(`
+            CREATE TABLE IF NOT EXISTS tool_pages (
+              slug TEXT PRIMARY KEY,
+              title TEXT NOT NULL,
+              markdown TEXT NOT NULL DEFAULT '',
+              tool_id TEXT,
+              updated_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_tool_pages_updated ON tool_pages(updated_at DESC);
+          `);
+        },
+      },
     ];
   }
 
@@ -2206,6 +2258,7 @@ export class StudioDatabase {
         photo_count INTEGER NOT NULL DEFAULT 0,
         new_count INTEGER NOT NULL DEFAULT 0,
         peek_json TEXT NOT NULL DEFAULT '[]',
+        audience TEXT NOT NULL DEFAULT 'public',
         UNIQUE (friend_site_url, canonical_url)
       );
       CREATE TABLE endorsements_v1 (
@@ -2234,8 +2287,8 @@ export class StudioDatabase {
       INSERT INTO network_feed_v1 (
         id, friend_site_url, friend_name, friend_avatar_url, friend_did, entry_type, title,
         canonical_url, target_url, commentary, media_url, tags_json, created_at, verified_signature,
-        album_url, photo_count, new_count, peek_json
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        album_url, photo_count, new_count, peek_json, audience
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     for (const [id, r] of feed) {
       insertFeed.run(
@@ -2256,7 +2309,8 @@ export class StudioDatabase {
         String(r.album_url ?? ''),
         Number(r.photo_count ?? 0),
         Number(r.new_count ?? 0),
-        String(r.peek_json ?? '[]')
+        String(r.peek_json ?? '[]'),
+        r.audience === 'friends' ? 'friends' : 'public'
       );
     }
 
@@ -7455,11 +7509,23 @@ export class StudioDatabase {
         }))
       : rawItems;
 
-    // Build encrypted Friends-Only static envelope when private posts exist and mutual friends have pinned X25519 keys
+    const blockedSiteUrls = new Set(
+      this.getModeration()
+        .filter((m) => m.action === 'block')
+        .map((m) => normalizeSiteUrl(m.siteUrl))
+    );
+    const allFriends = this.getFriends();
+
+    // Build encrypted Friends-Only static envelope when private posts exist and non-blocked mutual friends have pinned X25519 keys
     let friendsFeedEnvelope: FriendsFeedEnvelope | undefined;
     if (friendsOnlyItems.length > 0) {
-      const recipientX25519Keys = this.getFriends()
-        .filter((f) => f.connectionState === 'friend' && f.x25519PublicKey)
+      const recipientX25519Keys = allFriends
+        .filter(
+          (f) =>
+            f.connectionState === 'friend' &&
+            f.x25519PublicKey &&
+            !blockedSiteUrls.has(normalizeSiteUrl(f.siteUrl))
+        )
         .map((f) => f.x25519PublicKey!);
       if (recipientX25519Keys.length > 0) {
         friendsFeedEnvelope = encryptFriendsFeed({
@@ -7510,10 +7576,9 @@ export class StudioDatabase {
     };
     const items = signStable('items', itemsUnsigned);
 
-    const allFriends = this.getFriends();
     const exportedFriends: FriendConnection[] = publishSettings?.publishFriendsList
       ? allFriends
-          .filter((f) => f.visibility === 'public')
+          .filter((f) => f.visibility === 'public' && !blockedSiteUrls.has(normalizeSiteUrl(f.siteUrl)))
           .map((f) => ({
             id: f.id,
             siteUrl: f.siteUrl,
@@ -8082,6 +8147,244 @@ export class StudioDatabase {
       displayName: String(r.display_name || ''),
       followedAt: String(r.followed_at || ''),
     }));
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // Toolsmith: Local-only sandboxed user/LLM tools (never exported)
+  // ───────────────────────────────────────────────────────────────────────────
+
+  private mapUserToolRow(row: Record<string, unknown>): UserToolRecord {
+    let capabilities: ToolCapability[] = [];
+    try {
+      const parsed = JSON.parse(String(row.capabilities_json || '[]'));
+      if (Array.isArray(parsed)) {
+        capabilities = parsed.filter(isValidToolCapability);
+      }
+    } catch {
+      capabilities = [];
+    }
+    return {
+      id: String(row.id),
+      name: String(row.name || ''),
+      description: String(row.description || ''),
+      code: String(row.code || ''),
+      capabilities,
+      createdAt: String(row.created_at || ''),
+      updatedAt: String(row.updated_at || ''),
+      ...(row.last_run_at ? { lastRunAt: String(row.last_run_at) } : {}),
+    };
+  }
+
+  public listUserTools(): UserToolRecord[] {
+    const rows = this.db
+      .prepare('SELECT * FROM user_tools ORDER BY updated_at DESC')
+      .all() as Array<Record<string, unknown>>;
+    return rows.map((r) => this.mapUserToolRow(r));
+  }
+
+  public getUserTool(id: string): UserToolRecord | undefined {
+    const cleanId = String(id || '').trim();
+    if (!cleanId) return undefined;
+    const row = this.db
+      .prepare('SELECT * FROM user_tools WHERE id = ?')
+      .get(cleanId) as Record<string, unknown> | undefined;
+    return row ? this.mapUserToolRow(row) : undefined;
+  }
+
+  public saveUserTool(input: {
+    id?: string;
+    name: string;
+    description?: string;
+    code: string;
+    capabilities: ToolCapability[];
+  }): UserToolRecord {
+    const name = String(input.name || '').trim().slice(0, 120);
+    if (!name) {
+      throw new Error('Tool name is required.');
+    }
+    const code = String(input.code || '');
+    if (!code.trim()) {
+      throw new Error('Tool code is required.');
+    }
+    if (code.length > 100_000) {
+      throw new Error('Tool code exceeds the 100 KB size limit.');
+    }
+    const description = String(input.description || '').trim().slice(0, 500);
+    const rawCaps = Array.isArray(input.capabilities) ? input.capabilities : [];
+    const capabilities: ToolCapability[] = [];
+    for (const cap of rawCaps) {
+      if (!isValidToolCapability(cap)) {
+        throw new Error(`Invalid tool capability: "${String(cap)}".`);
+      }
+      if (!capabilities.includes(cap)) capabilities.push(cap);
+    }
+
+    const now = new Date().toISOString();
+    const existingId = input.id ? String(input.id).trim() : '';
+    const existing = existingId ? this.getUserTool(existingId) : undefined;
+    const id = existing ? existing.id : existingId || `tool-${crypto.randomBytes(6).toString('hex')}`;
+    const createdAt = existing ? existing.createdAt : now;
+
+    this.db
+      .prepare(
+        `INSERT INTO user_tools (id, name, description, code, capabilities_json, created_at, updated_at, last_run_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           name = excluded.name,
+           description = excluded.description,
+           code = excluded.code,
+           capabilities_json = excluded.capabilities_json,
+           updated_at = excluded.updated_at`
+      )
+      .run(
+        id,
+        name,
+        description,
+        code,
+        JSON.stringify(capabilities),
+        createdAt,
+        now,
+        existing?.lastRunAt ?? null
+      );
+
+    return this.getUserTool(id)!;
+  }
+
+  public deleteUserTool(id: string): boolean {
+    const cleanId = String(id || '').trim();
+    if (!cleanId) return false;
+    const res = this.db.prepare('DELETE FROM user_tools WHERE id = ?').run(cleanId) as { changes?: number };
+    return Number(res?.changes || 0) > 0;
+  }
+
+  public recordUserToolRun(id: string): void {
+    const cleanId = String(id || '').trim();
+    if (!cleanId) return;
+    this.db
+      .prepare('UPDATE user_tools SET last_run_at = ? WHERE id = ?')
+      .run(new Date().toISOString(), cleanId);
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // Toolsmith Phase 2: Build-time static widgets & standalone Markdown pages
+  // ───────────────────────────────────────────────────────────────────────────
+
+  private mapToolPageRow(row: Record<string, unknown>): ToolPageRecord {
+    return {
+      slug: String(row.slug),
+      title: String(row.title || ''),
+      markdown: String(row.markdown || ''),
+      ...(row.tool_id ? { toolId: String(row.tool_id) } : {}),
+      updatedAt: String(row.updated_at || ''),
+    };
+  }
+
+  public listToolPages(): ToolPageRecord[] {
+    const rows = this.db
+      .prepare('SELECT * FROM tool_pages ORDER BY slug ASC')
+      .all() as Array<Record<string, unknown>>;
+    return rows.map((r) => this.mapToolPageRow(r));
+  }
+
+  public getToolPage(slug: string): ToolPageRecord | undefined {
+    const cleanSlug = String(slug || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 64);
+    if (!cleanSlug) return undefined;
+    const row = this.db
+      .prepare('SELECT * FROM tool_pages WHERE slug = ?')
+      .get(cleanSlug) as Record<string, unknown> | undefined;
+    return row ? this.mapToolPageRow(row) : undefined;
+  }
+
+  public upsertToolPage(input: {
+    slug: string;
+    title: string;
+    markdown: string;
+    toolId?: string;
+  }): ToolPageRecord {
+    const cleanSlug = String(input.slug || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 64);
+    if (!cleanSlug) {
+      throw new Error('Tool page slug is required.');
+    }
+    const title = String(input.title || cleanSlug).trim().slice(0, 120) || cleanSlug;
+    const markdown = String(input.markdown || '').trim().slice(0, 10_000);
+    if (!markdown) {
+      throw new Error('Tool page markdown content is required.');
+    }
+    const now = new Date().toISOString();
+    this.db
+      .prepare(
+        `INSERT INTO tool_pages (slug, title, markdown, tool_id, updated_at)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(slug) DO UPDATE SET
+           title = excluded.title,
+           markdown = excluded.markdown,
+           tool_id = excluded.tool_id,
+           updated_at = excluded.updated_at`
+      )
+      .run(cleanSlug, title, markdown, input.toolId ? String(input.toolId).trim() : null, now);
+    return this.getToolPage(cleanSlug)!;
+  }
+
+  public deleteToolPage(slug: string): boolean {
+    const cleanSlug = String(slug || '').trim().toLowerCase();
+    if (!cleanSlug) return false;
+    const res = this.db.prepare('DELETE FROM tool_pages WHERE slug = ?').run(cleanSlug) as {
+      changes?: number;
+    };
+    return Number(res?.changes || 0) > 0;
+  }
+
+  /**
+   * Upserts a safe Markdown `text` block into the persona's profile layout for a Toolsmith widget.
+   * Returns the layout block ID (`tool-block-<slug>`).
+   */
+  public upsertToolLayoutBlock(input: { id: string; title: string; markdown: string }): string {
+    const slug = String(input.id || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 48);
+    if (!slug) {
+      throw new Error('Static block ID is required.');
+    }
+    const blockId = `tool-block-${slug}`;
+    const title = String(input.title || slug).trim().slice(0, 80) || slug;
+    const markdown = String(input.markdown || '').trim().slice(0, 10_000);
+    const currentLayout: LayoutBlock[] = this.getProfile().layout
+      ? [...(this.getProfile().layout as LayoutBlock[])]
+      : DEFAULT_LAYOUT.map((b) => ({ ...b }));
+
+    const nextBlock: LayoutBlock = {
+      id: blockId,
+      type: 'text',
+      title,
+      visible: true,
+      options: { markdown },
+    };
+
+    const idx = currentLayout.findIndex((b) => b.id === blockId);
+    if (idx >= 0) {
+      currentLayout[idx] = nextBlock;
+    } else {
+      if (currentLayout.length >= MAX_LAYOUT_BLOCKS) {
+        throw new Error(`Layout already has the maximum of ${MAX_LAYOUT_BLOCKS} blocks.`);
+      }
+      currentLayout.push(nextBlock);
+    }
+
+    this.updateProfile({ layout: currentLayout });
+    return blockId;
   }
 
   /** Runs SQLite PRAGMA integrity_check on this database. */
