@@ -1992,6 +1992,59 @@ describe('Curated Webrings (hosted rings, signed requests, sync)', () => {
     expect(page.html).toContain(`href="${ring.directoryUrl}"`);
   });
 
+  it('deletes a hosted ring only once members could have seen it closed', async () => {
+    const maya = makeSite('maya');
+    const ring = maya.db.createHostedRing({ name: 'Old Ring' });
+    maya.db.addRingMember(ring.id, {
+      siteUrl: 'https://bob.ring.test',
+      displayName: 'Bob',
+      did: 'did:web:bob.ring.test',
+      keyFingerprint: 'fp-bob',
+    });
+    maya.db.banRingMember(ring.id, { siteUrl: 'https://mallory.ring.test', reason: 'spam' });
+    // Generating files isn't going live; the publisher records that separately
+    const publishLive = () => {
+      maya.publish();
+      new StaticSiteGenerator(maya.db).recordPublished(maya.db.buildSignedSiteBundle());
+    };
+    publishLive();
+
+    expect(() => maya.db.deleteHostedRing(ring.id)).toThrow(/Close "Old Ring"/);
+
+    // Closed but not yet published: members still see it active
+    await tick();
+    maya.db.updateHostedRing(ring.id, { status: 'closed' });
+    expect(() => maya.db.deleteHostedRing(ring.id)).toThrow(/Publish once after closing/);
+
+    // Any change after that publish needs another publish
+    await tick();
+    publishLive();
+    await tick();
+    maya.db.updateHostedRing(ring.id, { description: 'Edited after publishing' });
+    expect(() => maya.db.deleteHostedRing(ring.id)).toThrow(/Publish once after closing/);
+
+    await tick();
+    publishLive();
+    const published = JSON.parse(fs.readFileSync(path.join(maya.outDir, ring.hubPath), 'utf8'));
+    expect(published.status).toBe('closed');
+    maya.db.deleteHostedRing(ring.id);
+
+    expect(maya.db.getHostedRings()).toHaveLength(0);
+    expect(maya.db.buildSignedHubDocuments()).toHaveLength(0);
+    expect(maya.db.getWebrings()).toHaveLength(0);
+    expect(maya.db.buildSignedSiteBundle().connections.webrings).toHaveLength(0);
+    const raw = new DatabaseSync(path.join(tempRoot, 'maya', 'maya.sqlite'));
+    try {
+      for (const table of ['ring_members', 'ring_bans']) {
+        const { n } = raw.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE ring_id = ?`).get(ring.id) as { n: number };
+        expect(n).toBe(0);
+      }
+    } finally {
+      raw.close();
+    }
+    expect(() => maya.db.deleteHostedRing(ring.id)).toThrow(/not found/);
+  });
+
   it('publishes small rings sensibly and converts the old hub in place', async () => {
     const maya = makeSite('maya');
     maya.db.createHostedRing({ name: 'Solo' });

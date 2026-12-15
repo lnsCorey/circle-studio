@@ -6739,6 +6739,28 @@ export class StudioDatabase {
     return ring;
   }
 
+  /**
+   * Deletes a ring this persona hosts, with its members and bans. Only a closed ring that has been
+   * published since its last change can go: members' Studios learn a ring ended by syncing its
+   * signed "closed" hub file, and hosts often keep old files after they stop being published, so
+   * deleting earlier could leave a stale "active" file that members would trust indefinitely.
+   */
+  public deleteHostedRing(ringId: string): void {
+    const ring = this.getHostedRing(ringId);
+    if (ring.status !== 'closed') {
+      throw new Error(`Close "${ring.name}" and publish before deleting it.`);
+    }
+    const lastPublishedAt = Date.parse(String(this.readStoredPublishSettings().lastPublishedAt || ''));
+    if (!(lastPublishedAt >= Date.parse(ring.updatedAt))) {
+      throw new Error(`Publish once after closing "${ring.name}" so members learn it closed, then delete it.`);
+    }
+    this.transaction(() => {
+      this.db.prepare('DELETE FROM ring_members WHERE ring_id = ?').run(ringId);
+      this.db.prepare('DELETE FROM ring_bans WHERE ring_id = ?').run(ringId);
+      this.db.prepare('DELETE FROM hosted_rings WHERE id = ?').run(ringId);
+    });
+  }
+
   private touchHostedRing(ringId: string): void {
     this.db
       .prepare('UPDATE hosted_rings SET updated_at = ? WHERE id = ?')

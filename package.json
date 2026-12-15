@@ -18,6 +18,7 @@
     "dist": "npm run build && electron-builder",
     "dist:win": "npm run build && electron-builder --win",
     "dist:mac": "npm run build && electron-builder --mac",
+    "dist:mac:signed": "npm run build && node scripts/dist-mac-signed.mjs",
     "dist:mas": "npm run build && electron-builder --mac mas --config electron-builder.mas.yml",
     "dist:mas-dev": "npm run build && electron-builder --mac mas-dev --config electron-builder.mas.yml",
     "dist:linux": "npm run build && electron-builder --linux",

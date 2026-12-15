@@ -899,6 +899,7 @@ declare global {
       }>;
       createHostedRing: (input: { name: string; description?: string }) => Promise<HostedRing>;
       updateHostedRing: (ringId: string, updates: HostedRingUpdates) => Promise<HostedRing>;
+      deleteHostedRing: (ringId: string) => Promise<unknown>;
       hostLegacyRing: (joinedRingId: string) => Promise<HostedRing>;
       previewHostedRing: (ringId: string) => Promise<string>;
       updateRingMember: (
@@ -3076,6 +3077,27 @@ export const App: React.FC = () => {
     }
     await refreshStudioData();
     notify(`Updated "${ring.name}". Publish to make it live.`);
+  };
+
+  const handleDeleteHostedRing = async (ring: HostedRing) => {
+    if (!window.studioApi) return;
+    if (
+      !window.confirm(
+        `Delete "${ring.name}"? This removes the ring, its ${ring.members.length} member${
+          ring.members.length === 1 ? '' : 's'
+        } and its bans from Studio, and your next publish stops including its files. This can't be undone.`
+      )
+    ) {
+      return;
+    }
+    try {
+      await window.studioApi.deleteHostedRing(ring.id);
+    } catch (err) {
+      notify(`Couldn't delete "${ring.name}": ${errorMessage(err)}`);
+      return;
+    }
+    await refreshStudioData();
+    notify(`Deleted "${ring.name}". Publish to remove it from your site.`);
   };
 
   // An older ring entry pointing at this site becomes a ring it hosts, with its page at that address
@@ -5642,6 +5664,8 @@ export const App: React.FC = () => {
                     badge: friendNotices.length + friendSyncNotices.length,
                     alert: friendNotices.length > 0,
                   },
+                  { id: 'webrings', label: 'Webrings', badge: joinedRings.length },
+                  { id: 'hosted', label: 'Rings You Host', badge: hostedRings.length },
                   { id: 'discover', label: 'Discover & Privacy' },
                 ]}
               />
@@ -6458,6 +6482,27 @@ export const App: React.FC = () => {
                         >
                           {ring.status === 'active' ? 'Close Ring' : 'Reopen'}
                         </button>
+                        {ring.status === 'closed' &&
+                          (() => {
+                            // Same rule as deleteHostedRing: members must have seen the published "closed" file
+                            const closedIsLive =
+                              Date.parse(publishSettings.lastPublishedAt || '') >= Date.parse(ring.updatedAt);
+                            return (
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteHostedRing(ring)}
+                                disabled={!closedIsLive}
+                                title={
+                                  closedIsLive
+                                    ? 'Delete this ring and its member list from Studio.'
+                                    : 'Publish once after closing so members learn the ring closed, then you can delete it.'
+                                }
+                                className="px-2.5 py-1.5 rounded-lg bg-rose-500/15 text-rose-300 hover:bg-rose-500/25 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-rose-500/15 flex items-center gap-1"
+                              >
+                                <Trash2 className="w-3 h-3" /> Delete Ring
+                              </button>
+                            );
+                          })()}
                       </div>
                     </div>
 

@@ -1911,7 +1911,13 @@ function registerIpcHandlers() {
     return personaManager.getActiveContext().db.updateHostedRing(ringId, updates);
   });
 
-  ipcMain.handle('studio:host-legacy-ring', (_e, joinedRingId: string) => {
+  ipcMain.handle('studio:hosted-ring-delete', (_e, ringId: string) => {
+    personaManager.getActiveContext().db.deleteHostedRing(ringId);
+    noteActiveChange('webring');
+    return { ok: true };
+  });
+
+  ipcMain.handle('studio:host-legacy-ring',(_e, joinedRingId: string) => {
     return personaManager.getActiveContext().db.hostLegacyRing(joinedRingId);
   });
 

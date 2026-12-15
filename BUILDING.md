@@ -74,6 +74,8 @@ xattr -cr "/Applications/Webring Studio.app"
 ```
 (Or right-click the app in Finder → **Open**.)
 
+**Sharing with other people:** build a signed and notarized app instead (`npm run dist:mac:signed`), so they don't need any of the above. See [macOS (Developer ID + Apple Notarization)](#macos-developer-id--apple-notarization).
+
 ---
 
 ### Linux (Ubuntu, Debian, Fedora, Arch & Omarchy)
@@ -126,17 +128,49 @@ If you have your own signing certificates and want to produce signed distributab
 
 ### macOS (Developer ID + Apple Notarization)
 
-1. Install your **Developer ID Application** certificate in Keychain (or supply `CSC_LINK` + `CSC_KEY_PASSWORD`).
-2. Supply Apple notarization credentials (`APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`).
-3. Override `mac.identity` with your Developer ID identity name (or omit `identity: null`):
+Use this to share the app with testers, or anyone else, outside the Mac App Store. A signed and notarized build opens with a double-click, exactly like a public release. The only prompt is macOS's standard one-time *"downloaded from the internet, are you sure you want to open it?"*, which every directly downloaded app gets. There are no "damaged" or "unidentified developer" warnings, and no `xattr` workaround is needed.
+
+It needs a paid Apple Developer Program membership. It does not need App Store Connect, App Review, or TestFlight. (For the Mac App Store, see `npm run dist:mas` and `electron-builder.mas.yml` instead.)
+
+**One-time setup**
+
+1. **Create a Developer ID Application certificate.** At [developer.apple.com → Certificates](https://developer.apple.com/account/resources/certificates/list), click **+** and choose **Developer ID Application**. Create the certificate signing request with Keychain Access on the Mac you'll build on, then double-click the downloaded `.cer` to install it. Only the Account Holder can create this certificate.
+   This is not the same as an *Apple Development* or *Apple Distribution* certificate; those cannot be notarized for direct download. Check that it's installed:
    ```bash
-   export CSC_LINK=/path/to/developer-id.p12
-   export CSC_KEY_PASSWORD=your-cert-password
-   export APPLE_ID=you@example.com
-   export APPLE_APP_SPECIFIC_PASSWORD=xxxx-xxxx-xxxx-xxxx
-   export APPLE_TEAM_ID=YOURTEAMID
-   npm run build && npx electron-builder --mac -c.mac.identity="Developer ID Application: Your Name (YOURTEAMID)" -c.mac.hardenedRuntime=true
+   security find-identity -v -p codesigning | grep "Developer ID Application"
    ```
+2. **Store notarization credentials in your keychain.** Create an app-specific password at [account.apple.com](https://account.apple.com) → *Sign-In and Security → App-Specific Passwords*, and find your 10-character Team ID under *Membership details* at developer.apple.com. Then save them once, so no password ever sits in your shell history or environment:
+   ```bash
+   xcrun notarytool store-credentials webring-notary \
+     --apple-id "you@example.com" --team-id "YOURTEAMID"
+   # prompts for the app-specific password
+   ```
+
+**Each build**
+
+```bash
+APPLE_KEYCHAIN_PROFILE=webring-notary npm run dist:mac:signed
+```
+
+`scripts/dist-mac-signed.mjs`:
+- **Checks before building.** It finds your Developer ID certificate and fails early if the certificate or notarization credentials are missing. Without this check, electron-builder would skip notarization and the build would be blocked on testers' Macs.
+- **Signs and notarizes.** It signs with the hardened runtime and `build/entitlements.mac.plist`, then sends the app to Apple and staples the notarization ticket to it. Apple's step usually takes a few minutes.
+- **Verifies the result** with `codesign`, `stapler` and `spctl`, the same Gatekeeper check a tester's Mac runs.
+
+Share the `.dmg` files from `release/`: `-arm64.dmg` for Apple Silicon, and the plain `.dmg` for Intel. To build one architecture only, pass it through: `npm run dist:mac:signed -- --arm64`.
+
+**Other ways to supply credentials**
+
+| Setting | Use |
+|---|---|
+| `CSC_NAME` | Choose a certificate when several Developer ID certificates are installed, e.g. `"Developer ID Application: Your Name (YOURTEAMID)"`. |
+| `CSC_LINK` + `CSC_KEY_PASSWORD` + `CSC_NAME` | Sign from an exported `.p12` file instead of the keychain (e.g. in CI). |
+| `APPLE_ID` + `APPLE_APP_SPECIFIC_PASSWORD` + `APPLE_TEAM_ID` | Notarize without a stored keychain profile. |
+| `APPLE_API_KEY` + `APPLE_API_KEY_ID` + `APPLE_API_ISSUER` | Notarize with an App Store Connect API key (recommended for CI). |
+
+**Entitlements.** `build/entitlements.mac.plist` grants only `com.apple.security.cs.allow-jit`, which Electron's JavaScript engine needs under the hardened runtime. Add an entitlement only when a feature needs it, and say why in the file. If the signed app quits right after launch, check *Console.app* for a code-signing or entitlement error.
+
+**Updates.** Testers don't get updates automatically yet: send them the new `.dmg`, and dragging it into Applications replaces the old version. Their personas and data are kept, because they live outside the app bundle.
 
 See the [electron-builder code signing documentation](https://www.electron.build/code-signing) for CI/CD workflows and hardware-token (EV) signing.
 
