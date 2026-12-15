@@ -191,6 +191,13 @@ interface ToolsmithPanelProps {
   }) => Promise<ToolExecutionResultView>;
   onListToolPages: () => Promise<ToolPageView[]>;
   onDeleteToolPage: (slug: string) => Promise<boolean>;
+  onGenerateWithLocalLlm?: (prompt: string) => Promise<{
+    name: string;
+    description: string;
+    capabilities: ToolCapabilityView[];
+    code: string;
+    inputJson: string;
+  }>;
   onApplied?: () => Promise<void> | void;
 }
 
@@ -202,6 +209,7 @@ export const ToolsmithPanel: React.FC<ToolsmithPanelProps> = ({
   onRunTool,
   onListToolPages,
   onDeleteToolPage,
+  onGenerateWithLocalLlm,
   onApplied,
 }) => {
   const [tools, setTools] = useState<UserToolView[]>([]);
@@ -217,6 +225,8 @@ export const ToolsmithPanel: React.FC<ToolsmithPanelProps> = ({
 
   const [saving, setSaving] = useState(false);
   const [running, setRunning] = useState(false);
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [generating, setGenerating] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [lastResult, setLastResult] = useState<ToolExecutionResultView | null>(null);
@@ -288,6 +298,44 @@ export const ToolsmithPanel: React.FC<ToolsmithPanelProps> = ({
       throw new Error('Input JSON must be an object (e.g. {"tag": "books"}).');
     }
     return parsed as Record<string, unknown>;
+  };
+
+  const handleGenerate = async (promptOverride?: string) => {
+    const promptText = (promptOverride ?? aiPrompt).trim();
+    if (!onGenerateWithLocalLlm || !promptText) return;
+    setGenerating(true);
+    setErrorMsg(null);
+    setStatusMsg(null);
+    try {
+      const draft = await onGenerateWithLocalLlm(promptText);
+      setSelectedId(undefined);
+      setName(draft.name);
+      setDescription(draft.description);
+      setCapabilities(draft.capabilities);
+      setCode(draft.code);
+      setInputJson(draft.inputJson || '{}');
+      setLastResult(null);
+      setStatusMsg(`Generated draft "${draft.name}" via Local LLM. Review code & capabilities, then Dry-Run before saving.`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const handleFixWithLocalLlm = async () => {
+    if (!onGenerateWithLocalLlm || !lastResult?.error) return;
+    const repairPrompt = [
+      `Fix this QuickJS-WASM Toolsmith script error: ${lastResult.error}`,
+      `Tool name: ${name}`,
+      `Description: ${description}`,
+      'Broken code:',
+      '```js',
+      code,
+      '```',
+      'Return the corrected complete script (no syntax errors, no empty ${} interpolations, valid ES2020 JavaScript).',
+    ].join('\n');
+    await handleGenerate(repairPrompt);
   };
 
   const handleSave = async () => {
@@ -552,6 +600,33 @@ export const ToolsmithPanel: React.FC<ToolsmithPanelProps> = ({
 
         {/* Right Workspace: Editor, Capabilities, Runner & Output */}
         <div className="lg:col-span-8 space-y-4">
+          {onGenerateWithLocalLlm && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handleGenerate();
+              }}
+              className="rounded-xl bg-slate-900 border border-indigo-500/30 p-3.5 flex flex-wrap sm:flex-nowrap items-center gap-2.5"
+            >
+              <Sparkles className="w-4 h-4 text-cyan-400 shrink-0" />
+              <input
+                type="text"
+                value={aiPrompt}
+                onChange={(e) => setAiPrompt(e.target.value)}
+                disabled={generating}
+                placeholder="Ask your Local LLM to draft a tool (e.g. “Build a /pages/recipes/ index from my #recipe posts”)…"
+                className="flex-1 min-w-0 px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-cyan-500"
+              />
+              <button
+                type="submit"
+                disabled={generating || !aiPrompt.trim()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 text-xs font-semibold text-white shrink-0 transition"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                {generating ? 'Drafting…' : 'Draft with Local LLM'}
+              </button>
+            </form>
+          )}
           <div className="rounded-xl bg-slate-900 border border-slate-800 p-5 space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
@@ -694,9 +769,22 @@ export const ToolsmithPanel: React.FC<ToolsmithPanelProps> = ({
               </div>
 
               {lastResult.error && (
-                <pre className="p-3 rounded-lg bg-rose-950/40 border border-rose-500/30 text-xs text-rose-200 font-mono whitespace-pre-wrap">
-                  {lastResult.error}
-                </pre>
+                <div className="space-y-2">
+                  <pre className="p-3 rounded-lg bg-rose-950/40 border border-rose-500/30 text-xs text-rose-200 font-mono whitespace-pre-wrap">
+                    {lastResult.error}
+                  </pre>
+                  {onGenerateWithLocalLlm && (
+                    <button
+                      type="button"
+                      onClick={() => void handleFixWithLocalLlm()}
+                      disabled={generating}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 text-xs font-semibold text-white transition"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      {generating ? 'Fixing with Local LLM…' : 'Fix Error with Local LLM'}
+                    </button>
+                  )}
+                </div>
               )}
 
               {lastResult.logs.length > 0 && (

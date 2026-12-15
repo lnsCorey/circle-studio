@@ -344,6 +344,16 @@ contextBridge.exposeInMainWorld('studioApi', {
   runUserTool: (opts: Record<string, unknown>) => ipcRenderer.invoke('studio:tools-run', opts),
   listToolPages: () => ipcRenderer.invoke('studio:tool-pages-list'),
   deleteToolPage: (slug: string) => ipcRenderer.invoke('studio:tool-pages-delete', slug),
+  // Local LLM Agent Bridge (Ollama / LM Studio / OpenAI-compatible)
+  getLocalLlmConfig: () => ipcRenderer.invoke('studio:local-llm-get-config'),
+  saveLocalLlmConfig: (patch: Record<string, unknown>) =>
+    ipcRenderer.invoke('studio:local-llm-save-config', patch),
+  probeLocalLlmProviders: () => ipcRenderer.invoke('studio:local-llm-probe'),
+  listLocalLlmModels: (opts?: Record<string, unknown>) =>
+    ipcRenderer.invoke('studio:local-llm-models', opts),
+  chatLocalLlm: (opts: Record<string, unknown>) => ipcRenderer.invoke('studio:local-llm-chat', opts),
+  generateToolWithLocalLlm: (prompt: string) =>
+    ipcRenderer.invoke('studio:local-llm-generate-tool', prompt),
   listDraftAnnotations: (opts?: Record<string, unknown>) =>
     ipcRenderer.invoke('studio:steering-annotations-list', opts),
   saveDraftAnnotationsBatch: (input: Record<string, unknown>) =>

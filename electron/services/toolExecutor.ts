@@ -341,10 +341,18 @@ export async function executeSandboxedTool(
     if (result.error) {
       const errVal = vm.dump(result.error);
       result.error.dispose();
-      const errMsg =
-        errVal && typeof errVal === 'object' && 'message' in (errVal as Record<string, unknown>)
-          ? String((errVal as Record<string, unknown>).message)
-          : String(errVal);
+      const errObj = errVal && typeof errVal === 'object' ? (errVal as Record<string, unknown>) : null;
+      let errMsg =
+        errObj && 'message' in errObj ? String(errObj.message) : String(errVal);
+      if (errObj && typeof errObj.stack === 'string') {
+        const lineMatch = /user-tool\.js:(\d+)/.exec(errObj.stack);
+        if (lineMatch) {
+          const userLine = Math.max(1, Number(lineMatch[1]) - 2);
+          if (!errMsg.includes('line ')) {
+            errMsg = `${errMsg} (line ${userLine})`;
+          }
+        }
+      }
       return {
         ok: false,
         logs,

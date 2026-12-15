@@ -40,6 +40,12 @@ import {
   ToolsmithPanel,
   UserToolView,
 } from './ToolsmithPanel';
+import {
+  LocalLlmConfigView,
+  LocalLlmPanel,
+  LocalLlmProbeResultView,
+  LocalLlmTurnResultView,
+} from './LocalLlmPanel';
 import { ItemEdit, ItemEditor } from './ItemEditor';
 import { matchesFeedSearch } from './studioFilters';
 import { HorizontalTabs } from './HorizontalTabs';
@@ -1221,6 +1227,25 @@ declare global {
       runUserTool?: (opts: Record<string, unknown>) => Promise<ToolExecutionResultView>;
       listToolPages?: () => Promise<ToolPageView[]>;
       deleteToolPage?: (slug: string) => Promise<boolean>;
+      getLocalLlmConfig?: () => Promise<LocalLlmConfigView>;
+      saveLocalLlmConfig?: (patch: Record<string, unknown>) => Promise<LocalLlmConfigView>;
+      probeLocalLlmProviders?: () => Promise<LocalLlmProbeResultView[]>;
+      listLocalLlmModels?: (opts?: Record<string, unknown>) => Promise<string[]>;
+      chatLocalLlm?: (opts: Record<string, unknown>) => Promise<LocalLlmTurnResultView>;
+      generateToolWithLocalLlm?: (prompt: string) => Promise<{
+        name: string;
+        description: string;
+        capabilities: Array<
+          | 'read:profile'
+          | 'read:own-items'
+          | 'read:friends-feed'
+          | 'write:memory-note'
+          | 'write:draft-post'
+          | 'emit:static-block'
+        >;
+        code: string;
+        inputJson: string;
+      }>;
       listDraftAnnotations?: (opts?: Record<string, unknown>) => Promise<DraftAnnotationRecord[]>;
       saveDraftAnnotationsBatch?: (input: Record<string, unknown>) => Promise<DraftAnnotationRecord[]>;
       listSteeringRules?: (opts?: Record<string, unknown>) => Promise<SteeringRuleRecord[]>;
@@ -1283,7 +1308,10 @@ export const App: React.FC = () => {
     } catch {
       // ignore storage errors
     }
-    return resolveInitialStudioTab(pref, lastTab, ALL_STUDIO_TABS, 'dashboard');
+    const initialMode = loadUiMode();
+    const defaultTab: StudioTab = initialMode === 'simple' ? 'feed' : 'dashboard';
+    const resolved = resolveInitialStudioTab(pref, lastTab, ALL_STUDIO_TABS, defaultTab);
+    return initialMode === 'simple' ? (fallbackTabForSimpleMode(resolved) as StudioTab) : resolved;
   });
   useEffect(() => {
     try {
@@ -4356,10 +4384,41 @@ export const App: React.FC = () => {
         {/* Compact Brand Header */}
         <div className="px-4 py-3 border-b border-slate-800 shrink-0">
           <div className="flex items-center gap-3">
-            <img src="./logo-mark.png" alt="" className="w-16 h-16 shrink-0" />
+            <button
+              type="button"
+              onClick={() => {
+                const url = 'https://studio.lines2code.com/';
+                if (window.studioApi?.openExternal) {
+                  void window.studioApi.openExternal(url);
+                } else {
+                  window.open(url, '_blank', 'noopener,noreferrer');
+                }
+              }}
+              className="shrink-0 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/70 hover:opacity-90 transition cursor-pointer"
+              title="Visit Webring Studio website (studio.lines2code.com)"
+              aria-label="Open Webring Studio website"
+            >
+              <img src="./logo-mark.png" alt="Webring Studio" className="w-16 h-16 shrink-0" />
+            </button>
             <div className="min-w-0">
               <h1 className="font-extrabold text-sm tracking-tight leading-tight">Webring Studio</h1>
               <p className="text-[10px] text-slate-400 truncate">Local SQLite • Static JSON v{WEBRING_SCHEMA_VERSION}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  const url = 'https://github.com/lnsCorey/webring-studio/issues';
+                  if (window.studioApi?.openExternal) {
+                    void window.studioApi.openExternal(url);
+                  } else {
+                    window.open(url, '_blank', 'noopener,noreferrer');
+                  }
+                }}
+                className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-indigo-300/90 hover:text-indigo-200 hover:underline transition"
+                title="Open Webring Studio GitHub Issues in your browser"
+              >
+                <span>Report an Issue</span>
+                <ExternalLink className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+              </button>
             </div>
           </div>
         </div>
@@ -4500,6 +4559,11 @@ export const App: React.FC = () => {
                   label: 'Home',
                   icon: <Radio className="w-4 h-4 shrink-0" />,
                   badge: networkFeed.length,
+                })}
+                {renderNavButton({
+                  id: 'dashboard',
+                  label: 'Dashboard',
+                  icon: <LayoutDashboard className="w-4 h-4 shrink-0" />,
                 })}
                 {renderNavButton({
                   id: 'items',
@@ -7128,6 +7192,11 @@ export const App: React.FC = () => {
                 if (!window.studioApi?.deleteToolPage) throw new Error('Tool page delete unavailable.');
                 return window.studioApi.deleteToolPage(slug);
               }}
+              onGenerateWithLocalLlm={
+                window.studioApi?.generateToolWithLocalLlm
+                  ? async (prompt) => window.studioApi!.generateToolWithLocalLlm!(prompt)
+                  : undefined
+              }
               onApplied={async () => {
                 await refreshStudioData();
               }}
@@ -9987,6 +10056,21 @@ export const App: React.FC = () => {
                   </span>
                 </div>
               </div>
+
+              {/* Built-In Local LLM Assistant (Ollama / LM Studio / OpenAI-compatible) */}
+              {window.studioApi?.getLocalLlmConfig && (
+                <LocalLlmPanel
+                  activePersonaName={bundle.profile.displayName}
+                  onGetConfig={() => window.studioApi!.getLocalLlmConfig!()}
+                  onSaveConfig={(patch) => window.studioApi!.saveLocalLlmConfig!(patch)}
+                  onProbe={() => window.studioApi!.probeLocalLlmProviders!()}
+                  onListModels={(opts) => window.studioApi!.listLocalLlmModels!(opts)}
+                  onChat={(opts) => window.studioApi!.chatLocalLlm!(opts)}
+                  onAfterTurn={async () => {
+                    await refreshStudioData();
+                  }}
+                />
+              )}
 
               {/* Agent Safety Controls & Pending Approvals */}
               <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
