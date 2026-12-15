@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as crypto from 'crypto';
-import { StudioDatabase } from '../db/database';
+import { StudioDatabase, ToolPageRecord } from '../db/database';
 import { buildActivityPubActor, buildWebFingerDocument } from './activityPubBridge';
 import { MediaLibrary } from './mediaLibrary';
 import { makeFaviconImages, makeOgCoverImage, OG_CARD_HEIGHT, OG_CARD_WIDTH } from './imagePipeline';
@@ -100,11 +100,16 @@ export class StaticSiteGenerator {
     const hubs = this.db.buildSignedHubDocuments().map(({ ring, doc }) => ({ path: ring.hubPath, doc }));
     const communityBars = this.getPublicWebringCommunities().map((h) => ({ url: h.url, title: h.title }));
     const publishLlmsTxt = Boolean(this.db.getProfile().publishSettings.publishLlmsTxt);
+    const toolPages = this.db.listToolPages().map((p) => ({ slug: p.slug, title: p.title, markdown: p.markdown }));
     // The manifest's document fingerprints cover timestamps too; the documents themselves are hashed here
     const { documents: _documents, ...manifest } = bundle.manifest;
     return crypto
       .createHash('sha256')
-      .update(JSON.stringify(stripVolatile({ bundle: { ...bundle, manifest }, hubs, communityBars, publishLlmsTxt, media })))
+      .update(
+        JSON.stringify(
+          stripVolatile({ bundle: { ...bundle, manifest }, hubs, communityBars, publishLlmsTxt, toolPages, media })
+        )
+      )
       .digest('hex');
   }
 
@@ -219,6 +224,26 @@ export class StaticSiteGenerator {
     const legacyHubPath = path.join(outputDir, 'api/webring-hub.json');
     if (!hubDocs.some(({ ring }) => ring.hubPath === 'api/webring-hub.json') && fs.existsSync(legacyHubPath)) {
       fs.rmSync(legacyHubPath, { force: true });
+    }
+
+    // 2b. Toolsmith static Markdown subpages (/pages/<slug>/index.html): script-free, strict CSP
+    const pagesDir = path.join(outputDir, 'pages');
+    if (fs.existsSync(pagesDir)) fs.rmSync(pagesDir, { recursive: true, force: true });
+    const toolPages = this.db.listToolPages();
+    const pageStyle = ringPageStyleFor(bundle.profile);
+    for (const toolPage of toolPages) {
+      const relPagePath = `pages/${toolPage.slug}/index.html`;
+      const pageFile = safeOutputPath(outputDir, relPagePath);
+      fs.mkdirSync(path.dirname(pageFile), { recursive: true });
+      fs.writeFileSync(
+        pageFile,
+        buildToolPageHtml(toolPage, {
+          displayName: bundle.profile.displayName,
+          siteUrl: bundle.profile.siteUrl,
+        }, pageStyle),
+        'utf8'
+      );
+      filesWritten.push(relPagePath);
     }
 
     // 3. Media Library: only the files current photos use (so removed or replaced photos stop
@@ -2720,4 +2745,73 @@ export function buildRingDirectoryHtml(doc: WebringHubDocument, style: RingPageS
 /** Published beside a ring page so Studio can join from the page's address. */
 export function ringPagePointer(doc: WebringHubDocument): { type: 'webring-ring-page'; name: string; hubUrl: string } {
   return { type: 'webring-ring-page', name: doc.name, hubUrl: doc.hubUrl };
+}
+
+/**
+ * Script-free, strict-CSP standalone HTML page for a Toolsmith static Markdown subpage
+ * (`/pages/<slug>/index.html`). All Markdown passes through `renderMarkdown()`, which escapes
+ * raw HTML and restricts links to safe schemes.
+ */
+export function buildToolPageHtml(
+  page: ToolPageRecord,
+  owner: { displayName: string; siteUrl?: string },
+  style: RingPageStyle = { light: false }
+): string {
+  const hexColour = (value: string | undefined) => (value && /^#[0-9a-fA-F]{6}$/.test(value) ? value : '');
+  const accent = hexColour(style.accent) || '#6366f1';
+  const font = RING_PAGE_FONTS[style.font || ''] || 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+  const palette = style.light
+    ? '--bg: #f8fafc; --fg: #1e293b; --muted: #64748b; --card: #ffffff; --line: #e2e8f0;'
+    : '--bg: #0f172a; --fg: #e2e8f0; --muted: #94a3b8; --card: #1e293b; --line: #334155;';
+  const siteUrl = owner.siteUrl ? safeExternalUrl(owner.siteUrl) : null;
+  const canonicalUrl = siteUrl ? `${siteUrl.replace(/\/+$/, '')}/pages/${encodeURIComponent(page.slug)}/` : null;
+  const plainDesc = markdownToPlainText(page.markdown).slice(0, 180);
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' https: data:;" />
+  <title>${escapeHtml(page.title)} · ${escapeHtml(owner.displayName)}</title>
+  ${plainDesc ? `<meta name="description" content="${escapeHtml(plainDesc)}" />` : ''}
+  ${canonicalUrl ? `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />` : ''}
+  <style>
+    :root { ${palette} --accent: ${accent}; color-scheme: ${style.light ? 'light' : 'dark'}; }
+    * { box-sizing: border-box; }
+    body { font-family: ${font}; margin: 0; line-height: 1.65; color: var(--fg); background: var(--bg); }
+    main { max-width: 48rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+    a { color: var(--accent); }
+    .back { display: inline-block; font-size: 0.9rem; text-decoration: none; margin-bottom: 1.25rem; }
+    .back:hover { text-decoration: underline; }
+    header { margin-bottom: 1.75rem; border-bottom: 1px solid var(--line); padding-bottom: 1rem; }
+    h1 { margin: 0 0 0.25rem; font-size: 2rem; line-height: 1.2; }
+    .muted { color: var(--muted); font-size: 0.875rem; }
+    article { background: var(--card); border: 1px solid var(--line); border-radius: 0.85rem; padding: 1.5rem 1.75rem; }
+    article h2, article h3, article h4 { margin-top: 1.5rem; margin-bottom: 0.5rem; line-height: 1.3; }
+    article h2:first-child, article p:first-child { margin-top: 0; }
+    article pre { overflow-x: auto; padding: 0.85rem 1rem; border-radius: 0.5rem; background: rgba(15, 23, 42, 0.35); border: 1px solid var(--line); }
+    article code { font-size: 0.88em; }
+    article blockquote { margin: 1rem 0; padding: 0.5rem 1rem; border-left: 3px solid var(--accent); color: var(--muted); }
+    article table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.92rem; }
+    article th, article td { text-align: left; padding: 0.5rem 0.65rem; border-bottom: 1px solid var(--line); }
+    article hr { border: 0; border-top: 1px solid var(--line); margin: 1.5rem 0; }
+    footer { margin-top: 2.5rem; font-size: 0.85rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <main>
+    <a class="back" href="../../">&larr; Back to ${escapeHtml(owner.displayName)}</a>
+    <header>
+      <h1>${escapeHtml(page.title)}</h1>
+      <div class="muted">Generated static page · Updated ${escapeHtml(page.updatedAt.slice(0, 10))}</div>
+    </header>
+    <article>
+      ${renderMarkdown(page.markdown)}
+    </article>
+    <footer>A static page generated by Webring Studio. No tracking, no scripts.</footer>
+  </main>
+</body>
+</html>
+`;
 }

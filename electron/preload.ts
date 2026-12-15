@@ -337,6 +337,13 @@ contextBridge.exposeInMainWorld('studioApi', {
     ipcRenderer.invoke('studio:memory-notes-update', id, updates),
   deleteMemoryNote: (id: string) => ipcRenderer.invoke('studio:memory-notes-delete', id),
   promoteMemoryNote: (id: string) => ipcRenderer.invoke('studio:memory-notes-promote', id),
+  // Toolsmith (Sandboxed QuickJS-WASM user tools & static subpages)
+  listUserTools: () => ipcRenderer.invoke('studio:tools-list'),
+  saveUserTool: (input: Record<string, unknown>) => ipcRenderer.invoke('studio:tools-save', input),
+  deleteUserTool: (toolId: string) => ipcRenderer.invoke('studio:tools-delete', toolId),
+  runUserTool: (opts: Record<string, unknown>) => ipcRenderer.invoke('studio:tools-run', opts),
+  listToolPages: () => ipcRenderer.invoke('studio:tool-pages-list'),
+  deleteToolPage: (slug: string) => ipcRenderer.invoke('studio:tool-pages-delete', slug),
   listDraftAnnotations: (opts?: Record<string, unknown>) =>
     ipcRenderer.invoke('studio:steering-annotations-list', opts),
   saveDraftAnnotationsBatch: (input: Record<string, unknown>) =>
