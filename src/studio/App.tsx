@@ -4384,7 +4384,22 @@ export const App: React.FC = () => {
         {/* Compact Brand Header */}
         <div className="px-4 py-3 border-b border-slate-800 shrink-0">
           <div className="flex items-center gap-3">
-            <img src="./logo-mark.png" alt="" className="w-16 h-16 shrink-0" />
+            <button
+              type="button"
+              onClick={() => {
+                const url = 'https://studio.lines2code.com/';
+                if (window.studioApi?.openExternal) {
+                  void window.studioApi.openExternal(url);
+                } else {
+                  window.open(url, '_blank', 'noopener,noreferrer');
+                }
+              }}
+              className="shrink-0 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/70 hover:opacity-90 transition cursor-pointer"
+              title="Visit Webring Studio website (studio.lines2code.com)"
+              aria-label="Open Webring Studio website"
+            >
+              <img src="./logo-mark.png" alt="Webring Studio" className="w-16 h-16 shrink-0" />
+            </button>
             <div className="min-w-0">
               <h1 className="font-extrabold text-sm tracking-tight leading-tight">Webring Studio</h1>
               <p className="text-[10px] text-slate-400 truncate">Local SQLite • Static JSON v{WEBRING_SCHEMA_VERSION}</p>
