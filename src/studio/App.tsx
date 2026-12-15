@@ -1308,7 +1308,10 @@ export const App: React.FC = () => {
     } catch {
       // ignore storage errors
     }
-    return resolveInitialStudioTab(pref, lastTab, ALL_STUDIO_TABS, 'dashboard');
+    const initialMode = loadUiMode();
+    const defaultTab: StudioTab = initialMode === 'simple' ? 'feed' : 'dashboard';
+    const resolved = resolveInitialStudioTab(pref, lastTab, ALL_STUDIO_TABS, defaultTab);
+    return initialMode === 'simple' ? (fallbackTabForSimpleMode(resolved) as StudioTab) : resolved;
   });
   useEffect(() => {
     try {
@@ -4525,6 +4528,11 @@ export const App: React.FC = () => {
                   label: 'Home',
                   icon: <Radio className="w-4 h-4 shrink-0" />,
                   badge: networkFeed.length,
+                })}
+                {renderNavButton({
+                  id: 'dashboard',
+                  label: 'Dashboard',
+                  icon: <LayoutDashboard className="w-4 h-4 shrink-0" />,
                 })}
                 {renderNavButton({
                   id: 'items',

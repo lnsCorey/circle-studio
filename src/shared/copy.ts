@@ -119,6 +119,7 @@ export const ADVANCED_ONLY_TABS = new Set<string>([
   'memory',
   'federation',
   'advanced',
+  'toolsmith',
 ]);
 
 /** Publish sub-tabs hidden in Simple Mode so Publish stays focused on putting changes online. */
