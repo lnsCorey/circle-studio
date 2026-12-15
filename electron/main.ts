@@ -894,6 +894,7 @@ function registerIpcHandlers() {
       activePersonaId: personaList.activePersonaId,
       personas: personaList.personas,
       bundle,
+      allItems: ctx.db.getItems(),
       allFriends: ctx.db.getFriends(),
       allEndorsements: ctx.db.getEndorsements(),
       profileWithSettings,

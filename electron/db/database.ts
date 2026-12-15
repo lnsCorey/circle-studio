@@ -7435,11 +7435,23 @@ export class StudioDatabase {
         }))
       : rawItems;
 
-    // Build encrypted Friends-Only static envelope when private posts exist and mutual friends have pinned X25519 keys
+    const blockedSiteUrls = new Set(
+      this.getModeration()
+        .filter((m) => m.action === 'block')
+        .map((m) => normalizeSiteUrl(m.siteUrl))
+    );
+    const allFriends = this.getFriends();
+
+    // Build encrypted Friends-Only static envelope when private posts exist and non-blocked mutual friends have pinned X25519 keys
     let friendsFeedEnvelope: FriendsFeedEnvelope | undefined;
     if (friendsOnlyItems.length > 0) {
-      const recipientX25519Keys = this.getFriends()
-        .filter((f) => f.connectionState === 'friend' && f.x25519PublicKey)
+      const recipientX25519Keys = allFriends
+        .filter(
+          (f) =>
+            f.connectionState === 'friend' &&
+            f.x25519PublicKey &&
+            !blockedSiteUrls.has(normalizeSiteUrl(f.siteUrl))
+        )
         .map((f) => f.x25519PublicKey!);
       if (recipientX25519Keys.length > 0) {
         friendsFeedEnvelope = encryptFriendsFeed({
@@ -7490,10 +7502,9 @@ export class StudioDatabase {
     };
     const items = signStable('items', itemsUnsigned);
 
-    const allFriends = this.getFriends();
     const exportedFriends: FriendConnection[] = publishSettings?.publishFriendsList
       ? allFriends
-          .filter((f) => f.visibility === 'public')
+          .filter((f) => f.visibility === 'public' && !blockedSiteUrls.has(normalizeSiteUrl(f.siteUrl)))
           .map((f) => ({
             id: f.id,
             siteUrl: f.siteUrl,
