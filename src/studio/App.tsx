@@ -34,6 +34,12 @@ import {
   WorkspaceScopedTokensPanel,
 } from './WorkspacesManagerPanel';
 import { SiteDesignPanel } from './SiteDesignPanel';
+import {
+  ToolExecutionResultView,
+  ToolPageView,
+  ToolsmithPanel,
+  UserToolView,
+} from './ToolsmithPanel';
 import { ItemEdit, ItemEditor } from './ItemEditor';
 import { matchesFeedSearch } from './studioFilters';
 import { HorizontalTabs } from './HorizontalTabs';
@@ -1209,6 +1215,12 @@ declare global {
       updateMemoryNote?: (id: string, updates: Record<string, unknown>) => Promise<MemoryNoteView | undefined>;
       deleteMemoryNote?: (id: string) => Promise<boolean>;
       promoteMemoryNote?: (id: string) => Promise<SharedItem>;
+      listUserTools?: () => Promise<UserToolView[]>;
+      saveUserTool?: (input: Record<string, unknown>) => Promise<UserToolView>;
+      deleteUserTool?: (toolId: string) => Promise<boolean>;
+      runUserTool?: (opts: Record<string, unknown>) => Promise<ToolExecutionResultView>;
+      listToolPages?: () => Promise<ToolPageView[]>;
+      deleteToolPage?: (slug: string) => Promise<boolean>;
       listDraftAnnotations?: (opts?: Record<string, unknown>) => Promise<DraftAnnotationRecord[]>;
       saveDraftAnnotationsBatch?: (input: Record<string, unknown>) => Promise<DraftAnnotationRecord[]>;
       listSteeringRules?: (opts?: Record<string, unknown>) => Promise<SteeringRuleRecord[]>;
@@ -1241,6 +1253,7 @@ const ALL_STUDIO_TABS = [
   'schemas',
   'publish',
   'mcp',
+  'toolsmith',
   'help',
   'data',
   'studio-themes',
@@ -4217,6 +4230,11 @@ export const App: React.FC = () => {
       badge: mcpInfo?.status.toolCount || 24,
       alert: mcpInfo?.pendingApprovals?.length ? `${mcpInfo.pendingApprovals.length} waiting for approval` : undefined,
     },
+    {
+      id: 'toolsmith',
+      label: 'Toolsmith',
+      icon: <Code2 className="w-4 h-4 shrink-0" />,
+    },
   ];
   const helpNavItem: NavItem = {
     id: 'help',
@@ -7086,6 +7104,34 @@ export const App: React.FC = () => {
                 }}
               />
             </div>
+          )}
+
+          {/* TAB 4D: TOOLSMITH (ADVANCED MODE SANDBOXED CODE EXECUTOR) */}
+          {activeTab === 'toolsmith' && (
+            <ToolsmithPanel
+              activePersonaId={activePersonaId}
+              onListTools={async () => (window.studioApi?.listUserTools ? window.studioApi.listUserTools() : [])}
+              onSaveTool={async (input) => {
+                if (!window.studioApi?.saveUserTool) throw new Error('Toolsmith save unavailable.');
+                return window.studioApi.saveUserTool(input);
+              }}
+              onDeleteTool={async (toolId) => {
+                if (!window.studioApi?.deleteUserTool) throw new Error('Toolsmith delete unavailable.');
+                return window.studioApi.deleteUserTool(toolId);
+              }}
+              onRunTool={async (opts) => {
+                if (!window.studioApi?.runUserTool) throw new Error('Toolsmith runner unavailable.');
+                return window.studioApi.runUserTool(opts);
+              }}
+              onListToolPages={async () => (window.studioApi?.listToolPages ? window.studioApi.listToolPages() : [])}
+              onDeleteToolPage={async (slug) => {
+                if (!window.studioApi?.deleteToolPage) throw new Error('Tool page delete unavailable.');
+                return window.studioApi.deleteToolPage(slug);
+              }}
+              onApplied={async () => {
+                await refreshStudioData();
+              }}
+            />
           )}
 
           {/* TAB 5: NEIGHBORHOOD FEED (PULL FEDERATION) */}

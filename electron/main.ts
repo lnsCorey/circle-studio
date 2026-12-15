@@ -33,6 +33,7 @@ import { McpHttpServer } from './mcp/mcpHttpServer';
 import { DEMO_PEER_FOLDER_NAME } from './db/legacyDemoContent';
 import { checkExportFolder, ExportFolderRefusedError } from './services/siteGenerator';
 import { spkiFingerprint, STORED_SECRET_PLACEHOLDER } from './db/database';
+import { executeSandboxedTool, isValidToolCapability, ToolCapability } from './services/toolExecutor';
 import { AtprotoBridge } from './services/atprotoBridge';
 import {
   executePersonaCleanup,
@@ -2375,6 +2376,61 @@ function registerIpcHandlers() {
   );
   ipcMain.handle('studio:memory-notes-promote', (_e, id: string) =>
     personaManager.getActiveContext().db.promoteMemoryNoteToPost(String(id || ''))
+  );
+  // Toolsmith: Local-only sandboxed JS tools & generated static Markdown subpages
+  ipcMain.handle('studio:tools-list', () => personaManager.getActiveContext().db.listUserTools());
+  ipcMain.handle('studio:tools-save', (_e, input: Record<string, unknown>) => {
+    const rawCaps = Array.isArray(input?.capabilities) ? input.capabilities : [];
+    const capabilities = rawCaps.filter(isValidToolCapability) as ToolCapability[];
+    return personaManager.getActiveContext().db.saveUserTool({
+      id: typeof input?.id === 'string' && input.id.trim() ? input.id.trim() : undefined,
+      name: String(input?.name || ''),
+      description: typeof input?.description === 'string' ? input.description : '',
+      code: String(input?.code || ''),
+      capabilities,
+    });
+  });
+  ipcMain.handle('studio:tools-delete', (_e, toolId: string) =>
+    personaManager.getActiveContext().db.deleteUserTool(String(toolId || ''))
+  );
+  ipcMain.handle('studio:tools-run', async (_e, opts: Record<string, unknown>) => {
+    const db = personaManager.getActiveContext().db;
+    const toolId = typeof opts?.toolId === 'string' ? opts.toolId.trim() : '';
+    let code = '';
+    let capabilities: ToolCapability[] = [];
+    if (toolId) {
+      const saved = db.getUserTool(toolId);
+      if (!saved) throw new Error(`Tool "${toolId}" not found.`);
+      code = saved.code;
+      capabilities = saved.capabilities;
+    } else {
+      code = String(opts?.code || '');
+      const rawCaps = Array.isArray(opts?.capabilities) ? opts.capabilities : [];
+      capabilities = rawCaps.filter(isValidToolCapability) as ToolCapability[];
+    }
+    const input =
+      opts?.input && typeof opts.input === 'object' && !Array.isArray(opts.input)
+        ? (opts.input as Record<string, unknown>)
+        : {};
+    const timeoutMs =
+      typeof opts?.timeoutMs === 'number' && Number.isFinite(opts.timeoutMs)
+        ? opts.timeoutMs
+        : undefined;
+    const result = await executeSandboxedTool(db, {
+      code,
+      capabilities,
+      input,
+      toolId: toolId || undefined,
+      timeoutMs,
+      applyMemoryNotes: opts?.applyMemoryNotes === true,
+      applyStaticBlocks: opts?.applyStaticBlocks === true,
+    });
+    if (toolId) db.recordUserToolRun(toolId);
+    return result;
+  });
+  ipcMain.handle('studio:tool-pages-list', () => personaManager.getActiveContext().db.listToolPages());
+  ipcMain.handle('studio:tool-pages-delete', (_e, slug: string) =>
+    personaManager.getActiveContext().db.deleteToolPage(String(slug || ''))
   );
   // Phase 2 / Epic 2: Agent Draft Annotations & Steering Rules
   ipcMain.handle('studio:steering-annotations-list', (_e, opts?: { draftId?: string; status?: 'revision_requested' | 'resolved' | 'all' }) =>
