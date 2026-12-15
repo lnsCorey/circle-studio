@@ -553,6 +553,8 @@ function openLiveSite(siteUrl: string, publishedAt: string): void {
 
 type FeedScope = 'friends' | 'circle' | 'everyone' | 'me' | 'saved';
 const FEED_SCOPE_KEY = 'webring-studio.feedScope';
+type FeedAudienceFilter = 'all' | 'public' | 'friends';
+const FEED_AUDIENCE_KEY = 'webring-studio.feedAudience';
 
 function loadFeedScope(): FeedScope {
   try {
@@ -560,6 +562,15 @@ function loadFeedScope(): FeedScope {
     return stored === 'circle' || stored === 'everyone' || stored === 'me' || stored === 'saved' ? stored : 'friends';
   } catch {
     return 'friends';
+  }
+}
+
+function loadFeedAudienceFilter(): FeedAudienceFilter {
+  try {
+    const stored = window.localStorage.getItem(FEED_AUDIENCE_KEY);
+    return stored === 'public' || stored === 'friends' ? stored : 'all';
+  } catch {
+    return 'all';
   }
 }
 
@@ -578,6 +589,8 @@ interface NetworkFeedEntry {
   tags: string[];
   createdAt: string;
   verifiedSignature: boolean;
+  /** 'public' (default) or 'friends' (encrypted Friends-Only post). */
+  audience?: 'public' | 'friends';
   /** Photo rows: the canonical URL of their album. */
   albumUrl?: string;
   /** Album rows: how many photos, how many are new, and up to 3 thumbnails for the card. */
@@ -1396,6 +1409,7 @@ export const App: React.FC = () => {
   >('quickstart');
   const [bundle, setBundle] = useState<CompleteSiteBundle | null>(null);
   const [allFriends, setAllFriends] = useState<FriendConnection[]>([]);
+  const [allItems, setAllItems] = useState<SharedItem[]>([]);
   const [allEndorsements, setAllEndorsements] = useState<EndorsementItem[]>([]);
   const [networkFeed, setNetworkFeed] = useState<NetworkFeedEntry[]>([]);
   const [openFeedAlbum, setOpenFeedAlbum] = useState<{ album: NetworkFeedEntry; photos: NetworkFeedEntry[] } | null>(null);
@@ -1442,6 +1456,15 @@ export const App: React.FC = () => {
   const [incomingFriendNotice, setIncomingFriendNotice] = useState<{ link: string; at: number } | null>(null);
   const [pendingHubAuth, setPendingHubAuth] = useState<HubAuthRequestView | null>(null);
   const [feedScope, setFeedScopeState] = useState<FeedScope>(loadFeedScope);
+  const [feedAudienceFilter, setFeedAudienceFilterState] = useState<FeedAudienceFilter>(loadFeedAudienceFilter);
+  const setFeedAudienceFilter = (next: FeedAudienceFilter) => {
+    setFeedAudienceFilterState(next);
+    try {
+      window.localStorage.setItem(FEED_AUDIENCE_KEY, next);
+    } catch {
+      // ignore
+    }
+  };
   const [feedRanking, setFeedRankingState] = useState<FeedRankingConfig>(() => ({ ...DEFAULT_FEED_RANKING }));
   const [keyBackupStatus, setKeyBackupStatus] = useState<KeyBackupStatusView | null>(null);
   useEffect(() => {
@@ -1653,7 +1676,7 @@ export const App: React.FC = () => {
 
   // Schema Inspector state
   const [selectedSchemaFile, setSelectedSchemaFile] = useState<
-    'manifest' | 'did' | 'profile' | 'albums' | 'items' | 'connections'
+    'manifest' | 'did' | 'profile' | 'albums' | 'items' | 'connections' | 'friendsFeed'
   >('manifest');
 
   // GitHub Pages Deploy state
@@ -2102,6 +2125,7 @@ export const App: React.FC = () => {
     }
     setBundle(data.bundle);
     setAllFriends(data.allFriends || []);
+    setAllItems(Array.isArray(data.allItems) ? data.allItems : (data.bundle?.items?.items || []));
     setAllEndorsements(data.allEndorsements || []);
     setNetworkFeed(data.networkFeed || []);
     setSavedPosts(data.savedPosts || []);
@@ -3869,7 +3893,7 @@ export const App: React.FC = () => {
   // Your own posts and photos, in the feed's shape. Built for display only: friends' entries come
   // from crawled, verified data, and yours are never mixed into that store.
   const myFeedEntries: NetworkFeedEntry[] = [
-    ...bundle.items.items
+    ...(allItems.length > 0 ? allItems : bundle.items.items)
       .filter((item) => item.type !== 'comment')
       .map((item) => ({
         id: `mine-${item.id}`,
@@ -3877,6 +3901,7 @@ export const App: React.FC = () => {
         friendName: bundle.profile.displayName,
         friendAvatarUrl: bundle.profile.avatarUrl,
         friendDid: bundle.profile.did,
+        audience: (item.audience === 'friends' ? 'friends' : 'public') as 'public' | 'friends',
         entryType: item.type,
         title: item.title,
         canonicalUrl: item.canonicalUrl,
@@ -3959,7 +3984,7 @@ export const App: React.FC = () => {
     circleFriends.map((f) => f.siteUrl.trim().replace(/\/+$/, '').toLowerCase())
   );
 
-  const rawVisibleFeed = (
+  const scopeFilteredFeed = (
     feedScope === 'saved'
       ? []
       : feedScope === 'circle'
@@ -3972,6 +3997,13 @@ export const App: React.FC = () => {
             ? myFeedEntries
             : [...networkFeed, ...myFeedEntries]
   ).filter((entry) => entry.entryType !== 'comment');
+  const privateInScopeCount = scopeFilteredFeed.filter((entry) => entry.audience === 'friends').length;
+  const rawVisibleFeed =
+    feedAudienceFilter === 'all'
+      ? scopeFilteredFeed
+      : feedAudienceFilter === 'friends'
+        ? scopeFilteredFeed.filter((entry) => entry.audience === 'friends')
+        : scopeFilteredFeed.filter((entry) => entry.audience !== 'friends');
   const rankedVisibleFeed = rankFeedEntries(rawVisibleFeed, rankingContext, feedRanking);
   const allScopedFeed = rankedVisibleFeed.map((r) => r.entry);
   const trimmedFeedSearch = feedSearchQuery.trim();
@@ -4254,6 +4286,21 @@ export const App: React.FC = () => {
         return bundle.items;
       case 'connections':
         return bundle.connections;
+      case 'friendsFeed': {
+        if (bundle.friendsFeed) return bundle.friendsFeed;
+        const mutualWithKeys = allFriends.filter(
+          (f) => f.connectionState === 'friend' && Boolean(f.x25519PublicKey)
+        ).length;
+        return {
+          emitted: false,
+          endpoint: '/api/friends-feed.enc.json',
+          mutualFriendsWithEncryptionKeys: mutualWithKeys,
+          note:
+            mutualWithKeys === 0
+              ? 'Not emitted yet: complete a Mutual Friend Handshake (so at least one friend has a pinned X25519 key) and publish at least one Friends-Only post.'
+              : 'Not emitted yet: publish at least one post with Audience set to Friends Only to generate this encrypted static envelope.',
+        };
+      }
     }
   };
 
@@ -5163,7 +5210,7 @@ export const App: React.FC = () => {
           {/* TAB 3: WALL POSTS, LIKES & SHARES (Chronological List + Engage Modal) */}
           {activeTab === 'items' && (
             <PostsLibraryView
-              items={bundle.items.items}
+              items={allItems.length > 0 ? allItems : bundle.items.items}
               endorsements={allEndorsements}
               friends={bundle.connections.friends}
               openComposeTrigger={openComposeTrigger}
@@ -6900,7 +6947,7 @@ export const App: React.FC = () => {
                   <div className="flex rounded-xl bg-slate-900 border border-slate-800 p-1 text-xs" role="tablist" aria-label="Show posts from">
                     {(
                       [
-                        ['friends', 'Friends only'],
+                        ['friends', 'Network'],
                         ['circle', `★ Your Circle${circleFriends.length ? ` (${circleFriends.length})` : ''}`],
                         ['everyone', 'Everyone'],
                         ['me', 'Just me'],
@@ -6921,6 +6968,37 @@ export const App: React.FC = () => {
                       </button>
                     ))}
                   </div>
+                  {feedScope !== 'saved' && (
+                    <div
+                      className="inline-flex rounded-xl bg-slate-900 border border-slate-800 p-1 text-xs"
+                      role="group"
+                      aria-label="Filter feed by post visibility"
+                    >
+                      {(
+                        [
+                          ['all', 'All'],
+                          ['public', '🌐 Public'],
+                          ['friends', `🔒 Private${privateInScopeCount ? ` (${privateInScopeCount})` : ''}`],
+                        ] as const
+                      ).map(([aud, label]) => (
+                        <button
+                          key={aud}
+                          type="button"
+                          aria-pressed={feedAudienceFilter === aud}
+                          onClick={() => setFeedAudienceFilter(aud)}
+                          className={`px-2.5 py-1.5 rounded-lg font-medium transition ${
+                            feedAudienceFilter === aud
+                              ? aud === 'friends'
+                                ? 'bg-emerald-600 text-white'
+                                : 'bg-indigo-600 text-white'
+                              : 'text-slate-400 hover:text-white'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   <label className="flex items-center gap-1.5 text-xs text-slate-400" title="How long friends' posts stay in your feed">
                     Keep
                     <select
@@ -7169,6 +7247,14 @@ export const App: React.FC = () => {
                                 · {entry.friendName}
                               </span>
                               {isAgentSiteUrl(entry.friendSiteUrl, entry.isMine) && renderStudioAgentBadge()}
+                              {entry.audience === 'friends' && (
+                                <span
+                                  aria-label="Friends-only encrypted post"
+                                  className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-200 border border-emerald-500/40 font-semibold shrink-0"
+                                >
+                                  🔒 Friends Only
+                                </span>
+                              )}
                               {relAge && (
                                 <time
                                   dateTime={entry.createdAt}
@@ -7223,6 +7309,14 @@ export const App: React.FC = () => {
                                   <div className="flex items-center gap-2 flex-wrap">
                                     <span className={`font-bold ${feedTextClasses.author}`}>{entry.friendName}</span>
                                     {isAgentSiteUrl(entry.friendSiteUrl, entry.isMine) && renderStudioAgentBadge()}
+                              {entry.audience === 'friends' && (
+                                <span
+                                  aria-label="Friends-only encrypted post"
+                                  className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-200 border border-emerald-500/40 font-semibold shrink-0"
+                                >
+                                  🔒 Friends Only
+                                </span>
+                              )}
                                     {relAge && (
                                       <time
                                         dateTime={entry.createdAt}
@@ -7246,6 +7340,15 @@ export const App: React.FC = () => {
                                         }
                                         compact
                                       />
+                                    )}
+                                    {entry.audience === 'friends' && (
+                                      <span
+                                        aria-label="Friends-only encrypted post"
+                                        title="End-to-end encrypted for mutual friends only"
+                                        className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-200 border border-emerald-500/40 font-semibold"
+                                      >
+                                        🔒 Friends Only
+                                      </span>
                                     )}
                                     {feedRanking.mode === 'ranked' && scoreBreakdownById.get(entry.id) && (
                                       <FeedScoreBadge
@@ -7461,7 +7564,14 @@ export const App: React.FC = () => {
                                 <MessageSquare className="w-3.5 h-3.5" /> Comment
                               </button>
                               <button
-                                onClick={() =>
+                                disabled={entry.audience === 'friends'}
+                                title={
+                                  entry.audience === 'friends'
+                                    ? 'Friends-Only encrypted posts cannot be publicly re-shared'
+                                    : 'Re-share this post to your public wall'
+                                }
+                                onClick={() => {
+                                  if (entry.audience === 'friends') return;
                                   handleIncomingDeepLink({
                                     action: 'share',
                                     targetUrl: entry.targetUrl,
@@ -7469,9 +7579,9 @@ export const App: React.FC = () => {
                                     authorName: entry.friendName,
                                     authorUrl: entry.friendSiteUrl,
                                     mediaUrl: entry.mediaUrl,
-                                  })
-                                }
-                                className="px-3 py-1.5 rounded-lg bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30 text-xs font-medium flex items-center gap-1"
+                                  });
+                                }}
+                                className="px-3 py-1.5 rounded-lg bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-medium flex items-center gap-1"
                               >
                                 <Repeat2 className="w-3.5 h-3.5" /> Re-share
                               </button>
@@ -7796,6 +7906,7 @@ export const App: React.FC = () => {
                       { id: 'albums', label: '/api/albums.json' },
                       { id: 'items', label: '/api/items.json' },
                       { id: 'connections', label: '/api/connections.json' },
+                      { id: 'friendsFeed', label: '🔒 /api/friends-feed.enc.json' },
                     ] as const
                   ).map((tab) => (
                     <button
@@ -7815,13 +7926,18 @@ export const App: React.FC = () => {
 
               <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
                 <div className="px-4 py-2.5 bg-slate-950 border-b border-slate-800 flex items-center justify-between text-xs font-mono text-slate-400">
-                  <span>Signed with Ed25519Signature2020 ({bundle.profile.did}#key-1)</span>
+                  <span>
+                    {selectedSchemaFile === 'friendsFeed'
+                      ? `E2EE (X25519 + AES-256-GCM) · Signed with Ed25519Signature2020 (${bundle.profile.did}#key-1)`
+                      : `Signed with Ed25519Signature2020 (${bundle.profile.did}#key-1)`}
+                  </span>
                   <button
-                    onClick={() => {
-                      navigator.clipboard.writeText(
+                    type="button"
+                    onClick={async () => {
+                      const ok = await copyTextReliably(
                         JSON.stringify(getSelectedSchemaJson(), null, 2)
                       );
-                      notify('Copied JSON document to clipboard!');
+                      notify(ok ? 'Copied JSON document to clipboard!' : 'Could not copy JSON to clipboard.');
                     }}
                     className="flex items-center gap-1 text-indigo-400 hover:text-indigo-300"
                   >

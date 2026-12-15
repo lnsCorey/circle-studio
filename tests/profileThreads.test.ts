@@ -225,4 +225,69 @@ describe('Profile conversation threads (static + Hub hydration)', () => {
       db.close();
     }
   });
+
+  it('excludes blocked friends from exportedFriends, endorsements, and E2EE friends-feed recipients', () => {
+    const { db } = makeStudio();
+    try {
+      db.updateProfile({
+        publishSettings: {
+          publishFriendsList: true,
+          publishComments: true,
+          publishEndorsements: true,
+        },
+      });
+      const post = db.createItem({
+        type: 'post',
+        title: 'Public post',
+        commentary: 'Hello!',
+      });
+      db.createItem({
+        type: 'post',
+        audience: 'friends',
+        title: 'Friends-only update',
+        commentary: 'Secret mutual-only note.',
+      });
+
+      // Add Alice as a public mutual friend with an X25519 key
+      const aliceKeys = db.getKeys();
+      db.addOrUpdateFriend({
+        siteUrl: 'https://alice.example',
+        displayName: 'Alice',
+        visibility: 'public',
+        connectionState: 'friend',
+        x25519PublicKey: Buffer.from(aliceKeys.publicKeyPem).toString('base64url').slice(0, 43),
+      });
+      db.upsertEndorsement({
+        targetCanonicalUrl: post.canonicalUrl,
+        authorSiteUrl: 'https://alice.example',
+        authorName: 'Alice',
+        authorAvatarUrl: '',
+        type: 'comment',
+        commentary: 'Hey Bob!',
+        sourceItemUrl: 'https://alice.example/api/items.json#c1',
+        createdAt: '2026-12-14T10:00:00.000Z',
+        verifiedSignature: true,
+      });
+
+      // Before blocking: Alice is in exported friends and endorsements
+      let bundle = db.buildSignedSiteBundle({ publish: true });
+      expect(bundle.connections.friends.map((f) => f.siteUrl)).toContain('https://alice.example');
+      expect(bundle.connections.endorsements).toHaveLength(1);
+
+      // Muting Alice: local-only preference, still exported
+      db.setModeration('https://alice.example', 'mute');
+      bundle = db.buildSignedSiteBundle({ publish: true });
+      expect(bundle.connections.friends.map((f) => f.siteUrl)).toContain('https://alice.example');
+      expect(bundle.connections.endorsements).toHaveLength(1);
+
+      // Blocking Alice: stripped from exported friends, endorsements, and E2EE friends-feed recipients
+      db.setModeration('https://alice.example', 'block');
+      bundle = db.buildSignedSiteBundle({ publish: true });
+      expect(bundle.connections.friends).toHaveLength(0);
+      expect(bundle.connections.endorsements).toHaveLength(0);
+      expect((bundle as unknown as { friendsFeed?: unknown }).friendsFeed).toBeUndefined();
+    } finally {
+      db.close();
+    }
+  });
 });
