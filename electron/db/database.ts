@@ -156,6 +156,23 @@ const PROFILES_RESET_NOTICE_KEY = 'notice:friend_profiles_reset';
 
 const sha256Hex = (text: string) => crypto.createHash('sha256').update(text).digest('hex');
 
+/**
+ * Canonical site key for moderation/block matching: ignores http vs https and optional leading `www.`
+ * so blocking `https://alice.example` also matches `https://www.alice.example` and `http://alice.example`.
+ */
+export function canonicalBlockSiteKey(rawUrl: string): string {
+  const norm = normalizeSiteUrl(rawUrl);
+  try {
+    const parsed = new URL(norm);
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+    const port = parsed.port ? `:${parsed.port}` : '';
+    const pathname = parsed.pathname.replace(/\/+$/, '');
+    return `${host}${port}${pathname}`.toLowerCase();
+  } catch {
+    return norm.toLowerCase();
+  }
+}
+
 /** A friend's feed row: one per (friend, canonical URL), so two friends never share a row. */
 export const feedRowId = (friendUrl: string, url: string) => `feed-${sha256Hex(`${friendUrl}\0${url}`)}`;
 
@@ -7251,10 +7268,10 @@ export class StudioDatabase {
    * stay (they're badged in the UI) but are counted so the user can see how many there are.
    */
   public getCuratedNetworkFeed(): CuratedView<NetworkFeedEntry> {
-    const moderation = new Map(this.getModeration().map((m) => [m.siteUrl, m.action]));
+    const moderation = new Map(this.getModeration().map((m) => [canonicalBlockSiteKey(m.siteUrl), m.action]));
     const excluded: CuratedExclusions = { muted: 0, blocked: 0, unverified: 0 };
     const entries = this.getNetworkFeed().filter((entry) => {
-      const action = moderation.get(entry.friendSiteUrl);
+      const action = moderation.get(canonicalBlockSiteKey(entry.friendSiteUrl));
       if (action === 'block') {
         excluded.blocked++;
         return false;
@@ -7509,10 +7526,10 @@ export class StudioDatabase {
         }))
       : rawItems;
 
-    const blockedSiteUrls = new Set(
+    const blockedSiteKeys = new Set(
       this.getModeration()
         .filter((m) => m.action === 'block')
-        .map((m) => normalizeSiteUrl(m.siteUrl))
+        .map((m) => canonicalBlockSiteKey(m.siteUrl))
     );
     const allFriends = this.getFriends();
 
@@ -7524,7 +7541,7 @@ export class StudioDatabase {
           (f) =>
             f.connectionState === 'friend' &&
             f.x25519PublicKey &&
-            !blockedSiteUrls.has(normalizeSiteUrl(f.siteUrl))
+            !blockedSiteKeys.has(canonicalBlockSiteKey(f.siteUrl))
         )
         .map((f) => f.x25519PublicKey!);
       if (recipientX25519Keys.length > 0) {
@@ -7578,7 +7595,7 @@ export class StudioDatabase {
 
     const exportedFriends: FriendConnection[] = publishSettings?.publishFriendsList
       ? allFriends
-          .filter((f) => f.visibility === 'public' && !blockedSiteUrls.has(normalizeSiteUrl(f.siteUrl)))
+          .filter((f) => f.visibility === 'public' && !blockedSiteKeys.has(canonicalBlockSiteKey(f.siteUrl)))
           .map((f) => ({
             id: f.id,
             siteUrl: f.siteUrl,
@@ -8217,6 +8234,11 @@ export class StudioDatabase {
         throw new Error(`Invalid tool capability: "${String(cap)}".`);
       }
       if (!capabilities.includes(cap)) capabilities.push(cap);
+    }
+    if (capabilities.includes('read:friends-feed') && capabilities.includes('emit:static-block')) {
+      throw new Error(
+        'Tools cannot combine read:friends-feed with emit:static-block. Peer feed data may only emit private memory notes or drafts.'
+      );
     }
 
     const now = new Date().toISOString();

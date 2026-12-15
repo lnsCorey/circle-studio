@@ -24,13 +24,14 @@ export function renderMarkdown(source: string): string {
     const url = raw.replace(/&amp;/g, '&').trim();
     const lower = url.toLowerCase();
     const allowed =
-      lower.startsWith('https://') ||
-      lower.startsWith('http://') ||
-      lower.startsWith('mailto:') ||
-      lower.startsWith('media/') ||
-      lower.startsWith('./') ||
-      lower.startsWith('#') ||
-      (lower.startsWith('/') && !lower.startsWith('//'));
+      !lower.includes('\\') &&
+      (lower.startsWith('https://') ||
+        lower.startsWith('http://') ||
+        lower.startsWith('mailto:') ||
+        lower.startsWith('media/') ||
+        lower.startsWith('./') ||
+        lower.startsWith('#') ||
+        (lower.startsWith('/') && !lower.startsWith('//')));
     return allowed ? escapeHtml(url) : '';
   };
   const inline = (text: string) => {

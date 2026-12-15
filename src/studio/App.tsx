@@ -2876,6 +2876,7 @@ export const App: React.FC = () => {
     }
     let blueskyNote = '';
     if (
+      itemAudience !== 'friends' &&
       crossPostBluesky &&
       blueskySettings.enabled &&
       blueskySettings.hasAppPassword &&
@@ -2889,6 +2890,7 @@ export const App: React.FC = () => {
       void reloadBlueskyState();
     }
     if (
+      itemAudience !== 'friends' &&
       crossPostAp &&
       apSettings.enabled &&
       apSettings.hasRsaPrivateKey &&
@@ -5503,7 +5505,13 @@ export const App: React.FC = () => {
               itemTags={itemTags}
               setItemTags={setItemTags}
               itemAudience={itemAudience}
-              setItemAudience={setItemAudience}
+              setItemAudience={(next) => {
+                setItemAudience(next);
+                if (next === 'friends') {
+                  setCrossPostBluesky(false);
+                  setCrossPostAp(false);
+                }
+              }}
               mutualFriendsCount={
                 allFriends.filter((f) => f.connectionState === 'friend' && Boolean(f.x25519PublicKey)).length
               }

@@ -232,6 +232,7 @@ export class StaticSiteGenerator {
     const toolPages = this.db.listToolPages();
     const pageStyle = ringPageStyleFor(bundle.profile);
     for (const toolPage of toolPages) {
+      if (!/^[a-z0-9_-]{1,64}$/.test(toolPage.slug)) continue;
       const relPagePath = `pages/${toolPage.slug}/index.html`;
       const pageFile = safeOutputPath(outputDir, relPagePath);
       fs.mkdirSync(path.dirname(pageFile), { recursive: true });
@@ -2772,7 +2773,7 @@ export function buildToolPageHtml(
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' https: data:;" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; base-uri 'none'; form-action 'none';" />
   <title>${escapeHtml(page.title)} · ${escapeHtml(owner.displayName)}</title>
   ${plainDesc ? `<meta name="description" content="${escapeHtml(plainDesc)}" />` : ''}
   ${canonicalUrl ? `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />` : ''}
