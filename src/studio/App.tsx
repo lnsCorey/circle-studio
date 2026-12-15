@@ -40,6 +40,12 @@ import {
   ToolsmithPanel,
   UserToolView,
 } from './ToolsmithPanel';
+import {
+  LocalLlmConfigView,
+  LocalLlmPanel,
+  LocalLlmProbeResultView,
+  LocalLlmTurnResultView,
+} from './LocalLlmPanel';
 import { ItemEdit, ItemEditor } from './ItemEditor';
 import { matchesFeedSearch } from './studioFilters';
 import { HorizontalTabs } from './HorizontalTabs';
@@ -1221,6 +1227,25 @@ declare global {
       runUserTool?: (opts: Record<string, unknown>) => Promise<ToolExecutionResultView>;
       listToolPages?: () => Promise<ToolPageView[]>;
       deleteToolPage?: (slug: string) => Promise<boolean>;
+      getLocalLlmConfig?: () => Promise<LocalLlmConfigView>;
+      saveLocalLlmConfig?: (patch: Record<string, unknown>) => Promise<LocalLlmConfigView>;
+      probeLocalLlmProviders?: () => Promise<LocalLlmProbeResultView[]>;
+      listLocalLlmModels?: (opts?: Record<string, unknown>) => Promise<string[]>;
+      chatLocalLlm?: (opts: Record<string, unknown>) => Promise<LocalLlmTurnResultView>;
+      generateToolWithLocalLlm?: (prompt: string) => Promise<{
+        name: string;
+        description: string;
+        capabilities: Array<
+          | 'read:profile'
+          | 'read:own-items'
+          | 'read:friends-feed'
+          | 'write:memory-note'
+          | 'write:draft-post'
+          | 'emit:static-block'
+        >;
+        code: string;
+        inputJson: string;
+      }>;
       listDraftAnnotations?: (opts?: Record<string, unknown>) => Promise<DraftAnnotationRecord[]>;
       saveDraftAnnotationsBatch?: (input: Record<string, unknown>) => Promise<DraftAnnotationRecord[]>;
       listSteeringRules?: (opts?: Record<string, unknown>) => Promise<SteeringRuleRecord[]>;
@@ -7128,6 +7153,11 @@ export const App: React.FC = () => {
                 if (!window.studioApi?.deleteToolPage) throw new Error('Tool page delete unavailable.');
                 return window.studioApi.deleteToolPage(slug);
               }}
+              onGenerateWithLocalLlm={
+                window.studioApi?.generateToolWithLocalLlm
+                  ? async (prompt) => window.studioApi!.generateToolWithLocalLlm!(prompt)
+                  : undefined
+              }
               onApplied={async () => {
                 await refreshStudioData();
               }}
@@ -9987,6 +10017,21 @@ export const App: React.FC = () => {
                   </span>
                 </div>
               </div>
+
+              {/* Built-In Local LLM Assistant (Ollama / LM Studio / OpenAI-compatible) */}
+              {window.studioApi?.getLocalLlmConfig && (
+                <LocalLlmPanel
+                  activePersonaName={bundle.profile.displayName}
+                  onGetConfig={() => window.studioApi!.getLocalLlmConfig!()}
+                  onSaveConfig={(patch) => window.studioApi!.saveLocalLlmConfig!(patch)}
+                  onProbe={() => window.studioApi!.probeLocalLlmProviders!()}
+                  onListModels={(opts) => window.studioApi!.listLocalLlmModels!(opts)}
+                  onChat={(opts) => window.studioApi!.chatLocalLlm!(opts)}
+                  onAfterTurn={async () => {
+                    await refreshStudioData();
+                  }}
+                />
+              )}
 
               {/* Agent Safety Controls & Pending Approvals */}
               <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
