@@ -143,6 +143,20 @@ export async function executeSandboxedTool(
   );
   const capSet = new Set<ToolCapability>(options.capabilities.filter(isValidToolCapability));
 
+  // H2 security boundary: peer feed content may never be emitted to public static site blocks/pages
+  if (capSet.has('read:friends-feed') && capSet.has('emit:static-block')) {
+    return {
+      ok: false,
+      logs: [],
+      emittedNotes: [],
+      emittedDrafts: [],
+      emittedStaticBlocks: [],
+      durationMs: 0,
+      error:
+        'Tools cannot combine read:friends-feed with emit:static-block. Peer feed data may only emit private memory notes or drafts.',
+    };
+  }
+
   const logs: string[] = [];
   const emittedNotes: EmittedMemoryNote[] = [];
   const emittedDrafts: EmittedDraftPost[] = [];
@@ -246,7 +260,9 @@ export async function executeSandboxedTool(
           tag?: string;
           limit?: number;
         };
-        let list = db.getCuratedNetworkFeed().entries;
+        let list = db
+          .getCuratedNetworkFeed()
+          .entries.filter((e) => e.verifiedSignature === true && e.audience !== 'friends');
         if (filter?.days && Number(filter.days) > 0) {
           const cutoff = Date.now() - Number(filter.days) * 86_400_000;
           list = list.filter((e) => Date.parse(e.createdAt) >= cutoff);

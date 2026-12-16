@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import type { WebringMcpServer, McpToolDefinition } from '../mcp/mcpServer';
-import { openSecret, sealSecret, isAvailable as isKeyCipherAvailable } from '../security/keyVault';
+import { openSecret, sealSecret, isAvailable as isKeyCipherAvailable, KeyCipher } from '../security/keyVault';
 import { ALL_TOOL_CAPABILITIES, isValidToolCapability, ToolCapability } from './toolExecutor';
 
 export type LocalLlmProvider = 'ollama' | 'lmstudio' | 'custom';
@@ -138,9 +138,11 @@ const DEFAULT_CONFIG: LocalLlmConfig = {
 
 export class LocalLlmConfigStore {
   private readonly filePath: string;
+  private readonly keyCipher?: KeyCipher;
 
-  constructor(userDataDir: string) {
+  constructor(userDataDir: string, keyCipher?: KeyCipher) {
     this.filePath = path.join(userDataDir, 'local-llm-settings.json');
+    this.keyCipher = keyCipher;
   }
 
   private readRaw(): StoredLocalLlmConfig {
@@ -175,7 +177,7 @@ export class LocalLlmConfigStore {
     const raw = this.readRaw();
     if (!raw.sealedApiKey) return '';
     try {
-      return openSecret(raw.sealedApiKey);
+      return openSecret(raw.sealedApiKey, this.keyCipher);
     } catch {
       return '';
     }
@@ -208,8 +210,8 @@ export class LocalLlmConfigStore {
       const cleanKey = patch.apiKey.trim();
       if (!cleanKey) {
         nextSealedApiKey = '';
-      } else if (isKeyCipherAvailable()) {
-        nextSealedApiKey = sealSecret(cleanKey);
+      } else if (isKeyCipherAvailable(this.keyCipher)) {
+        nextSealedApiKey = sealSecret(cleanKey, this.keyCipher);
       } else {
         throw new Error('OS keychain encryption is unavailable; cannot store API key safely.');
       }
@@ -501,7 +503,9 @@ export async function runLocalLlmAgentTurn(
       } catch {
         parsedArgs = {};
       }
-      if (opts.personaId && parsedArgs.personaId === undefined) {
+      // M2: Always pin personaId to the active persona so a model or injected peer post
+      // cannot redirect a tool call to another persona's database.
+      if (opts.personaId) {
         parsedArgs.personaId = opts.personaId;
       }
 

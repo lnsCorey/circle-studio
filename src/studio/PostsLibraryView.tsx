@@ -457,7 +457,7 @@ export function PostsLibraryView(props: PostsLibraryViewProps) {
                           </button>
                         );
                       }
-                      if (blueskyConnected && onCrossPostToBluesky) {
+                      if (item.audience !== 'friends' && blueskyConnected && onCrossPostToBluesky) {
                         return (
                           <button
                             type="button"
@@ -491,7 +491,7 @@ export function PostsLibraryView(props: PostsLibraryViewProps) {
                           </span>
                         );
                       }
-                      if (apConnected && onCrossPostToActivityPub) {
+                      if (item.audience !== 'friends' && apConnected && onCrossPostToActivityPub) {
                         return (
                           <button
                             type="button"

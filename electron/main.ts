@@ -2447,7 +2447,12 @@ function registerIpcHandlers() {
     personaManager.getActiveContext().db.deleteToolPage(String(slug || ''))
   );
   // Local LLM Agent Bridge (Ollama / LM Studio / OpenAI-compatible localhost server)
-  const localLlmStore = () => new LocalLlmConfigStore(app.getPath('userData'));
+  const localLlmStore = () =>
+    new LocalLlmConfigStore(app.getPath('userData'), {
+      isAvailable: () => safeStorage.isEncryptionAvailable(),
+      encrypt: (plainText: string) => safeStorage.encryptString(plainText),
+      decrypt: (cipherText: Buffer) => safeStorage.decryptString(cipherText),
+    });
   ipcMain.handle('studio:local-llm-get-config', () => localLlmStore().getConfig());
   ipcMain.handle('studio:local-llm-save-config', (_e, patch: Record<string, unknown>) =>
     localLlmStore().saveConfig({
@@ -2691,6 +2696,12 @@ function registerIpcHandlers() {
     const item = ctx.db.getItems().find((i) => i.id === itemId);
     if (!item) {
       return { ok: false, error: 'Post not found.' };
+    }
+    if (item.audience === 'friends') {
+      return {
+        ok: false,
+        error: 'Friends-only posts cannot be cross-posted to Bluesky.',
+      };
     }
     const res = await atprotoBridge.crossPostItem(
       { handle: stored.handle, pdsUrl: stored.pdsUrl, appPassword: stored.appPassword },
@@ -2975,6 +2986,13 @@ function registerIpcHandlers() {
     }
     const item = ctx.db.getItems().find((i) => i.id === itemId);
     if (!item) return { ok: false, delivered: 0, error: 'Post not found.' };
+    if (item.audience === 'friends') {
+      return {
+        ok: false,
+        delivered: 0,
+        error: 'Friends-only posts cannot be cross-posted to the Fediverse.',
+      };
+    }
     const profile = ctx.db.getProfile();
     const actorId = buildActorId(profile.siteUrl);
     const activity = buildCreateNoteActivity({
