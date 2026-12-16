@@ -355,6 +355,13 @@ contextBridge.exposeInMainWorld('studioApi', {
   chatLocalLlm: (opts: Record<string, unknown>) => ipcRenderer.invoke('studio:local-llm-chat', opts),
   generateToolWithLocalLlm: (prompt: string) =>
     ipcRenderer.invoke('studio:local-llm-generate-tool', prompt),
+  // Mobile Companion Phase 2 (E2EE Hub PWA Pairing & Sync)
+  listPairedMobileDevices: () => ipcRenderer.invoke('studio:mobile-devices-list'),
+  pairMobileDevice: (opts: Record<string, unknown>) =>
+    ipcRenderer.invoke('studio:mobile-device-pair', opts),
+  revokeMobileDevice: (deviceId: string) =>
+    ipcRenderer.invoke('studio:mobile-device-revoke', deviceId),
+  syncMobileBridgeNow: () => ipcRenderer.invoke('studio:mobile-sync-now'),
   listDraftAnnotations: (opts?: Record<string, unknown>) =>
     ipcRenderer.invoke('studio:steering-annotations-list', opts),
   saveDraftAnnotationsBatch: (input: Record<string, unknown>) =>

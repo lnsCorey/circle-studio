@@ -257,6 +257,20 @@ export interface ToolPageRecord {
   updatedAt: string;
 }
 
+export interface PairedMobileDeviceRecord {
+  deviceId: string;
+  hubUrl: string;
+  deviceLabel: string;
+  devicePublicKeyPem: string;
+  /** Sealed AES-256-GCM symmetric bridge key (never returned in plaintext to renderer). */
+  hasBridgeKey: boolean;
+  allowAutoPublish: boolean;
+  status: 'active' | 'revoked';
+  createdAt: string;
+  updatedAt: string;
+  lastSyncedAt?: string;
+}
+
 /** Guided-setup bookkeeping for a persona (see `setupService.ts`). Never exported. */
 export interface SetupState {
   /** When the user closed the wizard without finishing; it then stops opening by itself */
@@ -2005,6 +2019,27 @@ export class StudioDatabase {
               updated_at TEXT NOT NULL
             );
             CREATE INDEX IF NOT EXISTS idx_tool_pages_updated ON tool_pages(updated_at DESC);
+          `);
+        },
+      },
+      {
+        // Mobile Companion Phase 2: Paired mobile PWA devices (local-only, never exported).
+        version: 16,
+        name: 'paired_mobile_devices',
+        up: () => {
+          this.db.exec(`
+            CREATE TABLE IF NOT EXISTS paired_mobile_devices (
+              device_id TEXT PRIMARY KEY,
+              hub_url TEXT NOT NULL,
+              device_label TEXT NOT NULL DEFAULT 'Mobile Device',
+              device_public_key_pem TEXT NOT NULL,
+              bridge_key_sealed TEXT NOT NULL,
+              allow_auto_publish INTEGER NOT NULL DEFAULT 1,
+              status TEXT NOT NULL DEFAULT 'active',
+              created_at TEXT NOT NULL,
+              updated_at TEXT NOT NULL,
+              last_synced_at TEXT
+            );
           `);
         },
       },
@@ -8407,6 +8442,138 @@ export class StudioDatabase {
 
     this.updateProfile({ layout: currentLayout });
     return blockId;
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // Mobile Companion Phase 2: Paired Devices & Master Ed25519 Payload Signing
+  // ───────────────────────────────────────────────────────────────────────────
+
+  /** Signs a canonical JSON payload with this persona's master Ed25519 key (base64url). */
+  public signCanonicalPayload(payload: Record<string, unknown>): {
+    signature: string;
+    publicKeyPem: string;
+    did: string;
+    siteUrl: string;
+  } {
+    const profile = this.getProfile();
+    const { publicKeyPem, privateKeyPem } = this.getKeys();
+    const siteUrl = normalizeSiteUrl(profile.siteUrl);
+    const did = siteUrlToDidWeb(siteUrl);
+    const canonical = canonicalizeJson(payload);
+    const sigBuf = crypto.sign(null, Buffer.from(canonical, 'utf8'), privateKeyPem);
+    const signature = sigBuf
+      .toString('base64')
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/g, '');
+    return { signature, publicKeyPem: publicKeyPem.trim(), did, siteUrl };
+  }
+
+  private mapPairedDeviceRow(row: Record<string, unknown>): PairedMobileDeviceRecord {
+    return {
+      deviceId: String(row.device_id),
+      hubUrl: String(row.hub_url),
+      deviceLabel: String(row.device_label || 'Mobile Device'),
+      devicePublicKeyPem: String(row.device_public_key_pem || ''),
+      hasBridgeKey: Boolean(row.bridge_key_sealed),
+      allowAutoPublish: Number(row.allow_auto_publish || 0) === 1,
+      status: String(row.status) === 'revoked' ? 'revoked' : 'active',
+      createdAt: String(row.created_at || ''),
+      updatedAt: String(row.updated_at || ''),
+      ...(row.last_synced_at ? { lastSyncedAt: String(row.last_synced_at) } : {}),
+    };
+  }
+
+  public listPairedMobileDevices(): PairedMobileDeviceRecord[] {
+    const rows = this.db
+      .prepare('SELECT * FROM paired_mobile_devices ORDER BY created_at DESC')
+      .all() as Array<Record<string, unknown>>;
+    return rows.map((r) => this.mapPairedDeviceRow(r));
+  }
+
+  public getPairedMobileDevice(
+    deviceId: string,
+    opts: { includeBridgeKey?: boolean } = {}
+  ): (PairedMobileDeviceRecord & { bridgeKeyBase64?: string }) | undefined {
+    const cleanId = String(deviceId || '').trim();
+    if (!cleanId) return undefined;
+    const row = this.db
+      .prepare('SELECT * FROM paired_mobile_devices WHERE device_id = ?')
+      .get(cleanId) as Record<string, unknown> | undefined;
+    if (!row) return undefined;
+    const mapped = this.mapPairedDeviceRow(row);
+    if (opts.includeBridgeKey && row.bridge_key_sealed) {
+      return {
+        ...mapped,
+        bridgeKeyBase64: openSecret(String(row.bridge_key_sealed), this.keyCipher),
+      };
+    }
+    return mapped;
+  }
+
+  public savePairedMobileDevice(input: {
+    deviceId: string;
+    hubUrl: string;
+    deviceLabel: string;
+    devicePublicKeyPem: string;
+    bridgeKeyBase64: string;
+    allowAutoPublish: boolean;
+  }): PairedMobileDeviceRecord {
+    const deviceId = String(input.deviceId || '')
+      .trim()
+      .replace(/[^a-zA-Z0-9_-]/g, '')
+      .slice(0, 128);
+    if (!deviceId) throw new Error('deviceId is required.');
+    const hubUrl = String(input.hubUrl || '').trim().replace(/\/+$/, '');
+    if (!hubUrl) throw new Error('hubUrl is required.');
+    const deviceLabel = String(input.deviceLabel || 'Mobile Device').trim().slice(0, 120) || 'Mobile Device';
+    const sealedKey = sealSecret(input.bridgeKeyBase64, this.keyCipher);
+    const now = new Date().toISOString();
+
+    this.db
+      .prepare(
+        `INSERT INTO paired_mobile_devices (
+           device_id, hub_url, device_label, device_public_key_pem, bridge_key_sealed,
+           allow_auto_publish, status, created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?)
+         ON CONFLICT(device_id) DO UPDATE SET
+           hub_url = excluded.hub_url,
+           device_label = excluded.device_label,
+           device_public_key_pem = excluded.device_public_key_pem,
+           bridge_key_sealed = excluded.bridge_key_sealed,
+           allow_auto_publish = excluded.allow_auto_publish,
+           status = 'active',
+           updated_at = excluded.updated_at`
+      )
+      .run(
+        deviceId,
+        hubUrl,
+        deviceLabel,
+        input.devicePublicKeyPem.trim(),
+        sealedKey,
+        input.allowAutoPublish ? 1 : 0,
+        now,
+        now
+      );
+
+    return this.getPairedMobileDevice(deviceId)!;
+  }
+
+  public revokePairedMobileDeviceLocal(deviceId: string): boolean {
+    const cleanId = String(deviceId || '').trim();
+    if (!cleanId) return false;
+    const res = this.db
+      .prepare("UPDATE paired_mobile_devices SET status = 'revoked', updated_at = ? WHERE device_id = ?")
+      .run(new Date().toISOString(), cleanId) as { changes?: number };
+    return Number(res?.changes || 0) > 0;
+  }
+
+  public touchPairedMobileDeviceSync(deviceId: string): void {
+    const cleanId = String(deviceId || '').trim();
+    if (!cleanId) return;
+    this.db
+      .prepare('UPDATE paired_mobile_devices SET last_synced_at = ? WHERE device_id = ?')
+      .run(new Date().toISOString(), cleanId);
   }
 
   /** Runs SQLite PRAGMA integrity_check on this database. */
