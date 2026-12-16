@@ -1,5 +1,5 @@
 import * as crypto from 'crypto';
-import type { StudioDatabase, PairedMobileDeviceRecord } from '../db/database';
+import { canonicalBlockSiteKey, type StudioDatabase, type PairedMobileDeviceRecord } from '../db/database';
 import { normalizeSiteUrl, siteUrlToDidWeb } from '../../src/shared/schema';
 
 export interface MobileBridgeAesEnvelope {
@@ -265,16 +265,66 @@ export async function pushMobileFeedSnapshot(
     )
   ).slice(0, 500);
 
+  const blockedSiteKeys = new Set(
+    db
+      .getModeration()
+      .filter((m) => m.action === 'block')
+      .map((m) => canonicalBlockSiteKey(m.siteUrl))
+  );
+
+  const friends = db
+    .getFriends()
+    .filter((f) => !blockedSiteKeys.has(canonicalBlockSiteKey(f.siteUrl)))
+    .sort((a, b) => {
+      const aMutual = a.connectionState === 'friend' ? 0 : 1;
+      const bMutual = b.connectionState === 'friend' ? 0 : 1;
+      if (aMutual !== bMutual) return aMutual - bMutual;
+      return (a.displayName || a.siteUrl).localeCompare(b.displayName || b.siteUrl);
+    })
+    .slice(0, 150)
+    .map((f) => ({
+      id: f.id,
+      displayName: f.displayName || f.handle || f.siteUrl,
+      handle: f.handle || '',
+      siteUrl: f.siteUrl,
+      bio: (f.bio || '').slice(0, 180),
+      connectionState: f.connectionState,
+      visibility: f.visibility,
+      isAgent: Boolean(f.isAgent),
+    }));
+
+  const rawAvatar = (profile.avatarUrl || '').trim();
+  const resolvedAvatarUrl =
+    /^https?:\/\//i.test(rawAvatar)
+      ? rawAvatar
+      : rawAvatar && !rawAvatar.startsWith('data:') && !rawAvatar.startsWith('file:')
+        ? `${ownerSiteUrl.replace(/\/+$/, '')}/${rawAvatar.replace(/^\/+/, '')}`
+        : '';
+
+  const customLinks = Array.isArray(profile.customLinks)
+    ? profile.customLinks
+        .filter((l) => l && typeof l.url === 'string' && /^https?:\/\//i.test(l.url.trim()))
+        .slice(0, 8)
+        .map((l) => ({ label: String(l.label || l.url).slice(0, 60), url: l.url.trim() }))
+    : [];
+
   const snapshot = {
     v: 1,
     generatedAt: new Date().toISOString(),
     profile: {
       displayName: profile.displayName,
       handle: profile.handle,
+      tagline: (profile.tagline || '').slice(0, 160),
+      bio: (profile.bio || '').slice(0, 600),
+      location: (profile.location || '').slice(0, 120),
+      avatarUrl: resolvedAvatarUrl,
       siteUrl: ownerSiteUrl,
       did: ownerDid,
       now: profile.now || null,
+      links: customLinks,
+      lastPublishedAt: profile.publishSettings?.lastDeployedTarget?.publishedAt || null,
     },
+    friends,
     likedUrls,
     feed: curated.entries.slice(0, 80).map((e) => ({
       id: e.id,

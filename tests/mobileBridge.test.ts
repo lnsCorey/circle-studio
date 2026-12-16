@@ -28,8 +28,23 @@ describe('Mobile Companion Phase 2: E2EE Pairing, Snapshot Push & Auto-Publishin
     db.updateProfile({
       displayName: 'Corey Lines',
       handle: 'corey',
+      bio: 'Building sovereign Small Web tools.',
+      location: 'Earth',
       siteUrl: 'https://corey.example',
     });
+    db.addOrUpdateFriend({
+      siteUrl: 'https://alice.example',
+      displayName: 'Alice',
+      bio: 'IndieWeb friend',
+      visibility: 'public',
+    });
+    db.addOrUpdateFriend({
+      siteUrl: 'https://blocked.example',
+      displayName: 'Blocked Bob',
+      bio: 'Should not appear on mobile',
+      visibility: 'public',
+    });
+    db.setModeration('https://blocked.example', 'block', 'test block');
     db.upsertNetworkFeedEntry({
       friendSiteUrl: 'https://alice.example',
       friendName: 'Alice',
@@ -169,8 +184,16 @@ describe('Mobile Companion Phase 2: E2EE Pairing, Snapshot Push & Auto-Publishin
     // Verify Hub received opaque ciphertext (no plaintext) that the phone can decrypt
     expect(lastSnapshotCiphertext).not.toContain('Hello from Alice');
     const decryptedSnap = decryptMobilePayload<{
+      profile: { displayName: string; bio: string; location: string; now: { text: string } | null };
+      friends: Array<{ displayName: string; siteUrl: string }>;
       feed: Array<{ title: string; audience: string }>;
     }>(lastSnapshotCiphertext, phoneCreds.bridgeKey);
+    expect(decryptedSnap.profile.displayName).toBe('Corey Lines');
+    expect(decryptedSnap.profile.bio).toBe('Building sovereign Small Web tools.');
+    expect(decryptedSnap.profile.location).toBe('Earth');
+    expect(decryptedSnap.profile.now?.text).toBe('Testing Mobile Companion PWA');
+    expect(decryptedSnap.friends).toHaveLength(1);
+    expect(decryptedSnap.friends[0]?.siteUrl).toBe('https://alice.example');
     expect(decryptedSnap.feed[0]?.title).toBe('Hello from Alice');
     expect(decryptedSnap.feed[0]?.audience).toBe('friends');
 
