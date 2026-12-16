@@ -256,6 +256,15 @@ export async function pushMobileFeedSnapshot(
   const curated = db.getCuratedNetworkFeed();
   const viewed = new Set(db.getViewedFeedUrls());
 
+  const allItems = db.getItems();
+  const likedUrls = Array.from(
+    new Set(
+      allItems
+        .filter((i) => i.type === 'like' && typeof i.targetUrl === 'string' && i.targetUrl.trim() !== '')
+        .map((i) => i.targetUrl!.trim())
+    )
+  ).slice(0, 500);
+
   const snapshot = {
     v: 1,
     generatedAt: new Date().toISOString(),
@@ -266,6 +275,7 @@ export async function pushMobileFeedSnapshot(
       did: ownerDid,
       now: profile.now || null,
     },
+    likedUrls,
     feed: curated.entries.slice(0, 80).map((e) => ({
       id: e.id,
       friendName: e.friendName,
@@ -281,8 +291,7 @@ export async function pushMobileFeedSnapshot(
       verified: Boolean(e.verifiedSignature),
       viewed: viewed.has(e.canonicalUrl),
     })),
-    ownRecentPosts: db
-      .getItems()
+    ownRecentPosts: allItems
       .slice(0, 20)
       .map((i) => ({
         id: i.id,
