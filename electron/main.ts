@@ -144,6 +144,57 @@ let tray: Tray | null = null;
 let isQuitting = false;
 let startupComplete = false;
 let windowProxyPlan: WindowProxyPlan | null = null;
+let mobileBridgePollTimer: ReturnType<typeof setInterval> | null = null;
+let mobileBridgeStartupTimer: ReturnType<typeof setTimeout> | null = null;
+let mobileBridgePollInFlight = false;
+const MOBILE_BRIDGE_POLL_INTERVAL_MS = 5 * 60 * 1000;
+
+function resolveMobileAutoPublishDestination(
+  ctx: ActivePersonaContext,
+  personaId: string
+): 'local' | 'github' | 'remote' | 'relay' {
+  const scheduledDest = scheduler?.getPersonaSchedule(personaId).publish.destination;
+  if (scheduledDest === 'github' || scheduledDest === 'remote' || scheduledDest === 'relay') {
+    return scheduledDest;
+  }
+  const ps = ctx.db.getProfile().publishSettings;
+  const deployMethod = ps?.deployMethod || ps?.lastDeployedTarget?.method;
+  if (deployMethod === 'github' || deployMethod === 'remote' || deployMethod === 'relay') {
+    return deployMethod;
+  }
+  return 'local';
+}
+
+async function runMobileBridgePollForAllPersonas(): Promise<void> {
+  if (mobileBridgePollInFlight || isQuitting || !personaManager || !scheduler) return;
+  mobileBridgePollInFlight = true;
+  try {
+    for (const record of personaManager.listPersonaRecords()) {
+      if (isQuitting) break;
+      await personaManager.withPersonaContext(record.id, async (ctx) => {
+        const hasActiveDevice = ctx.db.listPairedMobileDevices().some((d) => d.status === 'active');
+        if (!hasActiveDevice) return;
+        await scheduler.runExclusive(record.id, async () => {
+          const summaries = await syncAllMobileBridges(ctx.db, {
+            onAutoPublish: async () => {
+              const dest = resolveMobileAutoPublishDestination(ctx, record.id);
+              const res = await runScheduledPublish(ctx, dest, false, publishPaths());
+              handleJobFinished(record.id, 'publish', res, 'Mobile auto-publish');
+            },
+          });
+          const processed = summaries.reduce((acc, s) => acc + s.commandsProcessed, 0);
+          if (processed > 0 && mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send('studio:schedule-updated');
+          }
+        });
+      }).catch(() => {
+        // Non-fatal: hub or network may be temporarily offline
+      });
+    }
+  } finally {
+    mobileBridgePollInFlight = false;
+  }
+}
 
 /** What the security banner shows for the active persona (studio:get-security-status). */
 interface SecurityStatus {
@@ -499,9 +550,9 @@ async function initServices() {
             // Drain queued E2EE mobile commands & push fresh E2EE feed snapshot (non-fatal if hub offline)
             await syncAllMobileBridges(ctx.db, {
               onAutoPublish: async () => {
-                if (autoPublisher) {
-                  await autoPublisher.publishNow(personaId);
-                }
+                const dest = resolveMobileAutoPublishDestination(ctx, personaId);
+                const res = await runScheduledPublish(ctx, dest, false, publishPaths());
+                handleJobFinished(personaId, 'publish', res, 'Mobile auto-publish');
               },
             }).catch(() => {});
             return summary;
@@ -851,16 +902,26 @@ if (!gotTheLock) {
     createTray();
     scheduler.start();
     dataManagement.startScheduler();
+    // Dedicated 5-minute Mobile Bridge poller (runs even when general Scheduled Sync is off)
+    mobileBridgeStartupTimer = setTimeout(() => {
+      mobileBridgeStartupTimer = null;
+      void runMobileBridgePollForAllPersonas();
+    }, 15_000);
+    mobileBridgePollTimer = setInterval(() => {
+      void runMobileBridgePollForAllPersonas();
+    }, MOBILE_BRIDGE_POLL_INTERVAL_MS);
     // Changes left unpublished when the app last quit get their auto-publish back
     void autoPublisher.refresh();
     // Catch up after sleep; the 60-second tick handles everything else
     powerMonitor.on('resume', () => {
       void scheduler.tick();
       void dataManagement.tick();
+      void runMobileBridgePollForAllPersonas();
     });
     powerMonitor.on('unlock-screen', () => {
       void scheduler.tick();
       void dataManagement.tick();
+      void runMobileBridgePollForAllPersonas();
     });
     startupComplete = true;
 
@@ -890,6 +951,14 @@ app.on('activate', () => {
 
 app.on('before-quit', () => {
   isQuitting = true;
+  if (mobileBridgeStartupTimer) {
+    clearTimeout(mobileBridgeStartupTimer);
+    mobileBridgeStartupTimer = null;
+  }
+  if (mobileBridgePollTimer) {
+    clearInterval(mobileBridgePollTimer);
+    mobileBridgePollTimer = null;
+  }
   scheduler?.stop();
   dataManagement?.stopScheduler();
   autoPublisher?.dispose();
@@ -2544,13 +2613,15 @@ function registerIpcHandlers() {
   );
   ipcMain.handle('studio:mobile-sync-now', async () => {
     const ctx = personaManager.getActiveContext();
-    return syncAllMobileBridges(ctx.db, {
-      onAutoPublish: async () => {
-        if (autoPublisher) {
-          await autoPublisher.publishNow(ctx.persona.id);
-        }
-      },
-    });
+    return scheduler.runExclusive(ctx.persona.id, () =>
+      syncAllMobileBridges(ctx.db, {
+        onAutoPublish: async () => {
+          const dest = resolveMobileAutoPublishDestination(ctx, ctx.persona.id);
+          const res = await runScheduledPublish(ctx, dest, false, publishPaths());
+          handleJobFinished(ctx.persona.id, 'publish', res, 'Mobile auto-publish');
+        },
+      })
+    );
   });
   // Phase 2 / Epic 2: Agent Draft Annotations & Steering Rules
   ipcMain.handle('studio:steering-annotations-list', (_e, opts?: { draftId?: string; status?: 'revision_requested' | 'resolved' | 'all' }) =>
