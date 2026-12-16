@@ -42,6 +42,11 @@ import {
   probeLocalLlmProviders,
   runLocalLlmAgentTurn,
 } from './services/localLlmAgent';
+import {
+  pairMobileDevice,
+  revokeMobileDevice,
+  syncMobileBridgeForHub,
+} from './services/mobileBridgeService';
 import { AtprotoBridge } from './services/atprotoBridge';
 import {
   executePersonaCleanup,
@@ -2504,6 +2509,51 @@ function registerIpcHandlers() {
     return generateToolsmithScript(cfg, String(prompt || ''), {
       apiKey: store.getDecryptedApiKey() || undefined,
     });
+  });
+  // Mobile Companion Phase 2: Paired PWA Devices, E2EE Snapshot Push & Auto-Publishing Command Poller
+  ipcMain.handle('studio:mobile-devices-list', () =>
+    personaManager.getActiveContext().db.listPairedMobileDevices()
+  );
+  ipcMain.handle('studio:mobile-device-pair', async (_e, opts: Record<string, unknown>) => {
+    const ctx = personaManager.getActiveContext();
+    const res = await pairMobileDevice(ctx.db, {
+      hubUrl: String(opts?.hubUrl || ''),
+      deviceLabel: typeof opts?.deviceLabel === 'string' ? opts.deviceLabel : undefined,
+      allowAutoPublish: opts?.allowAutoPublish !== false,
+    });
+    // Push an initial E2EE feed snapshot right away so the phone has data on first open
+    try {
+      await syncMobileBridgeForHub(ctx.db, res.device.hubUrl);
+    } catch {
+      // Non-fatal; user can tap Sync Now later
+    }
+    return res;
+  });
+  ipcMain.handle('studio:mobile-device-revoke', async (_e, deviceId: string) =>
+    revokeMobileDevice(personaManager.getActiveContext().db, String(deviceId || ''))
+  );
+  ipcMain.handle('studio:mobile-sync-now', async () => {
+    const ctx = personaManager.getActiveContext();
+    const hubs = Array.from(
+      new Set(
+        ctx.db
+          .listPairedMobileDevices()
+          .filter((d) => d.status === 'active')
+          .map((d) => d.hubUrl)
+      )
+    );
+    const results = [];
+    for (const hubUrl of hubs) {
+      const summary = await syncMobileBridgeForHub(ctx.db, hubUrl, {
+        onAutoPublish: async () => {
+          if (autoPublisher) {
+            await autoPublisher.publishNow(ctx.persona.id);
+          }
+        },
+      });
+      results.push(summary);
+    }
+    return results;
   });
   // Phase 2 / Epic 2: Agent Draft Annotations & Steering Rules
   ipcMain.handle('studio:steering-annotations-list', (_e, opts?: { draftId?: string; status?: 'revision_requested' | 'resolved' | 'all' }) =>

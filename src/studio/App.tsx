@@ -46,6 +46,12 @@ import {
   LocalLlmProbeResultView,
   LocalLlmTurnResultView,
 } from './LocalLlmPanel';
+import {
+  MobileCompanionPanel,
+  MobilePairingResultView,
+  MobileSyncSummaryView,
+  PairedMobileDeviceView,
+} from './MobileCompanionPanel';
 import { ItemEdit, ItemEditor } from './ItemEditor';
 import { matchesFeedSearch } from './studioFilters';
 import { HorizontalTabs } from './HorizontalTabs';
@@ -1247,6 +1253,10 @@ declare global {
         code: string;
         inputJson: string;
       }>;
+      listPairedMobileDevices?: () => Promise<PairedMobileDeviceView[]>;
+      pairMobileDevice?: (opts: Record<string, unknown>) => Promise<MobilePairingResultView>;
+      revokeMobileDevice?: (deviceId: string) => Promise<boolean>;
+      syncMobileBridgeNow?: () => Promise<MobileSyncSummaryView[]>;
       listDraftAnnotations?: (opts?: Record<string, unknown>) => Promise<DraftAnnotationRecord[]>;
       saveDraftAnnotationsBatch?: (input: Record<string, unknown>) => Promise<DraftAnnotationRecord[]>;
       listSteeringRules?: (opts?: Record<string, unknown>) => Promise<SteeringRuleRecord[]>;
@@ -5421,6 +5431,19 @@ export const App: React.FC = () => {
                   </button>
                 </div>
               </form>
+              {window.studioApi?.listPairedMobileDevices && (
+                <MobileCompanionPanel
+                  activePersonaId={activePersonaId}
+                  knownHubUrls={webringHubs.map((h) => h.url)}
+                  onListDevices={() => window.studioApi!.listPairedMobileDevices!()}
+                  onPairDevice={(opts) => window.studioApi!.pairMobileDevice!(opts)}
+                  onRevokeDevice={(deviceId) => window.studioApi!.revokeMobileDevice!(deviceId)}
+                  onSyncNow={() => window.studioApi!.syncMobileBridgeNow!()}
+                  onSynced={async () => {
+                    await refreshStudioData();
+                  }}
+                />
+              )}
             </div>
           )}
 
