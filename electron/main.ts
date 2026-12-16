@@ -45,6 +45,7 @@ import {
 import {
   pairMobileDevice,
   revokeMobileDevice,
+  syncAllMobileBridges,
   syncMobileBridgeForHub,
 } from './services/mobileBridgeService';
 import { AtprotoBridge } from './services/atprotoBridge';
@@ -494,7 +495,16 @@ async function initServices() {
       sync: (personaId) =>
         personaManager.withPersonaContext(personaId, async (ctx) => {
           try {
-            return summarizeSync(await runSyncAll(ctx));
+            const summary = summarizeSync(await runSyncAll(ctx));
+            // Drain queued E2EE mobile commands & push fresh E2EE feed snapshot (non-fatal if hub offline)
+            await syncAllMobileBridges(ctx.db, {
+              onAutoPublish: async () => {
+                if (autoPublisher) {
+                  await autoPublisher.publishNow(personaId);
+                }
+              },
+            }).catch(() => {});
+            return summary;
           } catch (err) {
             // Reported once by the scheduler; the banner explains it
             if (err instanceof ProxyUnavailableError) pushSecurityStatus(true);
@@ -2534,26 +2544,13 @@ function registerIpcHandlers() {
   );
   ipcMain.handle('studio:mobile-sync-now', async () => {
     const ctx = personaManager.getActiveContext();
-    const hubs = Array.from(
-      new Set(
-        ctx.db
-          .listPairedMobileDevices()
-          .filter((d) => d.status === 'active')
-          .map((d) => d.hubUrl)
-      )
-    );
-    const results = [];
-    for (const hubUrl of hubs) {
-      const summary = await syncMobileBridgeForHub(ctx.db, hubUrl, {
-        onAutoPublish: async () => {
-          if (autoPublisher) {
-            await autoPublisher.publishNow(ctx.persona.id);
-          }
-        },
-      });
-      results.push(summary);
-    }
-    return results;
+    return syncAllMobileBridges(ctx.db, {
+      onAutoPublish: async () => {
+        if (autoPublisher) {
+          await autoPublisher.publishNow(ctx.persona.id);
+        }
+      },
+    });
   });
   // Phase 2 / Epic 2: Agent Draft Annotations & Steering Rules
   ipcMain.handle('studio:steering-annotations-list', (_e, opts?: { draftId?: string; status?: 'revision_requested' | 'resolved' | 'all' }) =>

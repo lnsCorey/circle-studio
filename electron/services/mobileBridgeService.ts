@@ -481,3 +481,32 @@ export async function syncMobileBridgeForHub(
 
   return summary;
 }
+
+/**
+ * Syncs all active paired mobile bridges for a persona (drains queued E2EE commands,
+ * pushes fresh E2EE feed snapshots, and invokes `onAutoPublish` if any publishable
+ * command came from an auto-publish device). Fast no-op when no devices are paired.
+ */
+export async function syncAllMobileBridges(
+  db: StudioDatabase,
+  opts: {
+    fetchImpl?: FetchFn;
+    onAutoPublish?: () => Promise<void> | void;
+  } = {}
+): Promise<MobileSyncSummary[]> {
+  const hubs = Array.from(
+    new Set(
+      db
+        .listPairedMobileDevices()
+        .filter((d) => d.status === 'active')
+        .map((d) => d.hubUrl)
+    )
+  );
+  if (hubs.length === 0) return [];
+  const results: MobileSyncSummary[] = [];
+  for (const hubUrl of hubs) {
+    const summary = await syncMobileBridgeForHub(db, hubUrl, opts);
+    results.push(summary);
+  }
+  return results;
+}
