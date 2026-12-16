@@ -38,6 +38,17 @@ Webring Studio works differently:
 
 No central feed. No engagement algorithm. No server required.
 
+## The Static-Site Doctrine (Why This Architecture Is Unconventional)
+
+Most modern social apps treat the web browser as a thin terminal into a remote, centralized database. **Webring Studio inverts that model completely** by enforcing a strict architectural boundary between two worlds:
+
+1. **The Local Engine (on your computer):** An Electron desktop app backed by local `node:sqlite`, your OS keychain, a pure-WebAssembly **QuickJS** sandbox (`Toolsmith`), a built-in **MCP server**, and an optional **Local LLM Assistant** (`Ollama` / `LM Studio`). This is where all private state lives—your Ed25519 signing keys, private memory notes, friends' crawled feeds, feed ranking sliders, moderation/block lists, and local scripts.
+2. **The Static Signed Artifact (on the web):** When you click **Publish**, Studio compiles a self-contained bundle of static `HTML`, **Ed25519-signed JSON** (`/.well-known/did.json`, `/api/manifest.json`, `/api/profile.json`, `/api/items.json`, `/api/albums.json`, `/api/connections.json`), metadata-stripped photos, and optional end-to-end encrypted ciphertext (`/api/friends-feed.enc.json`). Once uploaded to GitHub Pages, SFTP/FTP, or a blind Community Relay, your site needs **zero backend code, zero database, and zero runtime secrets** to stay online.
+
+> [!NOTE]
+> **Static-Site Doctrine — Why split Local Engine from Static Artifact?**
+> Because a static website cannot be coerced into running an engagement algorithm, cannot leak a database it does not have, costs pennies (or \$0) to host anywhere, and survives even if the original software vendor disappears. Every feature in Webring Studio—from private friends-only feeds to AI agents and custom scripted widgets—is deliberately designed to do its "smart" computation **locally on your machine** and publish only **verifiable, immutable static files**.
+
 ## Humans, Memory, and AI
 
 Webring Studio is designed for a future where humans and AI agents work together.
@@ -53,9 +64,12 @@ Your social history, knowledge, and identity remain yours regardless of which AI
 
 ## Highlights
 
+- **Simple Mode (Default) & Advanced Mode with Task-First Help:** New installs open into **Simple Mode**—a calm, plain-language workspace (**Home** feed, compact **Dashboard**, **Write & Share**, **Photos**, **People**, **Communities**, **My Profile**, **Site Design**, **Put Online**, and **How-To & Help**) built around everyday social tasks. Flip the sidebar toggle to **Advanced Mode** anytime to unlock **JSON Schema Output**, **AI Agent (MCP)**, **Toolsmith**, **Memory & Notes**, and **Federation**.
+- **Toolsmith — Sandboxed QuickJS-WASM Code Executor:** Script reusable personal tools on the fly inside a pure-WebAssembly QuickJS isolate (**32 MB RAM**, **512 KB stack**, **3s CPU timeout**, zero Node/FS/network globals) to build signed profile widgets, standalone script-free `/pages/<slug>/index.html` subpages, or private friend-feed digests—without shipping untrusted JavaScript to visitors.
+- **Built-In Local LLM Assistant (Ollama / LM Studio):** Connect any OpenAI-compatible localhost model (`127.0.0.1:11434/v1` for Ollama, `127.0.0.1:1234/v1` for LM Studio) with compacted 4096-token MCP tool schemas to sync friends, draft queued posts, search hubs, and generate or repair Toolsmith scripts—routed through the exact same human approval gates and **Held Changes** ward as external MCP agents.
 - Profile, **Now** status, wall posts (with Markdown toolbar & code blocks), events, asks/offers, vouches, threaded replies, likes, shares and photo albums
 - **Profile Conversation Threads (Static + Live Hub Hydration):** opt-in **Publish Peer Comment Threads** bakes multi-level nested replies from crawled friends into `/api/connections.json` (with per-comment **Reply** deep-links), and optional **Webring Hub** live thread hydration pulls real-time nested threads from your public Hub's `social` extension in a single batch-count request
-- **Friends, Following & Encrypted Friends-Only Feeds:** Adding a public site starts as one-way **Following** (public posts only). Complete a signed **Mutual Friend Handshake** (`webring://friend-request` / `webring://friend-accept` or via an optional Webring Hub `friend-handshake` mailbox) to exchange X25519 `keyAgreement` keys and unlock **🔒 Friends-Only** posts — end-to-end encrypted (`X25519 + HKDF-SHA256 + AES-256-GCM`) into a signed static `/api/friends-feed.enc.json` with blinded recipient tags so strangers can never read private posts or enumerate your friends.
+- **Friends, Following & Encrypted Friends-Only Feeds:** Adding a public site starts as one-way **Following** (public posts only). Complete a signed **Mutual Friend Handshake** (`webring://friend-request` / `webring://friend-accept` or via an optional Webring Hub `friend-handshake` mailbox) to exchange X25519 `keyAgreement` keys and unlock **🔒 Friends-Only** posts — end-to-end encrypted (`X25519 + HKDF-SHA256 + AES-256-GCM`) into a signed static `/api/friends-feed.enc.json` with chaff-padded, blinded recipient tags so strangers can never read private posts or enumerate your friends. Friends-only posts are strictly blocked from cross-posting to public networks (Bluesky / ActivityPub), and canonical block normalization (`http`/`https`, `www.`) excludes blocked peers from both public connections and E2EE envelopes.
 - **Unified Site Themes & Studio Themes:** Portable `.webring-theme.json` site theme library (7 curated presets shared with Webring Hub) plus install-local **Settings → Studio Themes** with Webring Dark / Webring Light brand palettes and live WCAG 2.1 AA contrast checks.
 - **Friends & Circle:** private-by-default social graph, **★ Your Circle** inner-circle view in the Neighborhood Feed, mute/block, and **local gravity-decay feed ranking** ("Tune My Feed" sliders persisted in SQLite)
 - **Trust Boundary Badging, Agent Steering & Guild Presets:** cryptographic trust-level badges across feeds, inline draft annotations with persistent agent steering rules, and one-click guild onboarding presets
@@ -64,9 +78,10 @@ Your social history, knowledge, and identity remain yours regardless of which AI
 - **Blind Community Relay hosting:** 1-click quick-pick onboarding onto any `webring-hub-php` Relay (a dumb static file store for your locally Ed25519-signed site — zero GitHub/DNS required)
 - **Zero-backend identity recovery:** 12/24-word Ed25519 recovery seed phrases (offered right in onboarding), AES-256-GCM `.webring-vault` portable backups (SQLite + keys, safe for iCloud/Google Drive), and **M-of-N Social Recovery** with trusted Guardians
 - **Client-side federation:** direct Electron XRPC cross-posting & reply ingestion for **Bluesky (AT Protocol)** and local RSA-2048 HTTP-Signature **ActivityPub / Fediverse** delivery paired with a strictly passive Hub holding mailbox (`ap-mailbox`) and federated post deletion
+- **Cross-Platform Pre-Built Releases:** Automated GitHub Actions builds for **macOS** (`arm64` + `x64`), **Windows**, and **Linux** (with `SHA256SUMS.txt`)
 - Multiple **personas**, fully separated from one another
 - Scheduled syncing and publishing, running from the menu bar
-- An MCP server so AI agents can work with Studio for you
+- An MCP server so external AI agents (and the built-in Local LLM Assistant) can work with Studio for you
 - Optional add-ons: Google Analytics, AdSense and live comment threads via Webring Hub, Giscus, or Utterances (all off by default)
 
 ## Installation
@@ -155,7 +170,11 @@ A persona is a separate online identity: its own SQLite database, Ed25519 key, `
 - **Avatars only from their own site.** A friend's avatar is shown only if it's an `https` image on their own site; anything else gets a local placeholder, so no other host learns who looks at it.
 - After upgrading, friend names, bios and avatars that Studio saved before it could verify them are reset to the site address and refreshed from each friend's own site on the next sync.
 - Friends are private by default: they aren't listed on your public site unless you mark them public.
-- **Mute** hides a site from your feed. **Block** also stops crawling it and keeps its endorsements off your published site.
+- **Mute** hides a site from your feed. **Block** also stops crawling it, excludes it from your published friends list and E2EE friends-only envelopes (normalizing `http`/`https` and `www.` URL variants), and keeps its endorsements off your published site.
+
+> [!NOTE]
+> **Static-Site Doctrine — How can "Friends-Only" privacy exist on a public static host?**
+> Because a static server has no login session or access-control middleware, Studio enforces privacy **cryptographically before upload**. Friends-only posts are encrypted locally with `AES-256-GCM` using a fresh key per publish, and that key is wrapped per mutual friend via `X25519` ECDH + `HKDF-SHA256` into blinded, chaff-padded recipient slots inside `/api/friends-feed.enc.json`. Anyone can download the ciphertext, but only unblocked mutual friends holding a matching private key can decrypt it—and friends-only posts are refused by Bluesky/ActivityPub cross-posting handlers so private posts can never leak to public networks.
 - When crawling, Studio refuses addresses on your own computer or local network, so a peer can't use it to probe devices behind your firewall.
 - **Proxy or Tor, per persona.** On the Publish tab's **Schedule** card, a persona can route its syncing through a `socks5://`, `socks5h://` (Tor, for example `socks5h://127.0.0.1:9050`) or `http://` proxy. That covers syncing friends and rings, checking links people send you, saving a friend's post, and the friends' images and ring pages Studio shows. Publishing (SFTP/FTP, GitHub) and links you open in your browser still connect directly. The setting is stored only in that persona and never exported.
 - **The proxy never falls back to a direct connection.** If a saved proxy can't be unlocked on this device, Studio pauses all of that persona's network activity and shows a red **Network activity paused** notice, rather than revealing your IP address. Re-enter the proxy to continue.
@@ -288,7 +307,36 @@ A Webring Hub is an optional website that lists Webring sites so people can find
 
 Webring Hub settings are kept per persona, go through that persona's proxy, and are never published.
 
+> [!NOTE]
+> **Static-Site Doctrine — Why is Webring Hub strictly optional and zero-trust?**
+> If a Hub ever held your signing keys, hosted your sole copy of your posts, or required Hub login to view your site, it would quietly become another centralized platform. Instead, Webring Hub acts only as a **discovery directory, passive offline mailbox** (for `friend-handshake` and `ap-mailbox`), or **blind static relay**. It verifies your site's Ed25519 signatures from your own published files—and if a Hub disappears tomorrow, your static site, your `did:web`, and your direct peer-to-peer friend ring keep working without interruption.
+
 **Running your own hub.** A hub is a separate project, [`webring-hub-php`](https://github.com/lnsCorey/webring-hub-php): a PHP 8.1+ and MySQL (or SQLite) server for ordinary shared hosting, with an operator page at `/admin` for reviewing, blocking and re-checking listings, managing **Community Relay** hosted sites & invite codes, and managing **ActivityPub Passive Mailboxes**. Its README and `docs/` cover deployment and extensions (`social`, `groups`, `webhook-sync`, `relay`, `ap-mailbox`, `news`, `music-lab`, `key-witness`, `arcade`). The design is in [docs/architecture/webring-hub.md](docs/architecture/webring-hub.md).
+
+### Toolsmith (Sandboxed QuickJS-WASM Code Executor)
+
+In **Advanced Mode → Toolsmith**, you (or an AI assistant via MCP or the built-in Local LLM) can write reusable personal JavaScript tools that extend what your static site and local Studio can do—such as generating a profile topic index widget, building a standalone `/pages/bookshelf/index.html` reading list, or summarizing your friends' last 7 days into a private memory note.
+
+- **True WebAssembly Isolation (`quickjs-emscripten`):** Scripts execute inside a pure-WASM QuickJS runtime with hard **32 MB heap**, **512 KB stack**, and **3s CPU interrupt** limits. Zero Node.js APIs (`fs`, `process`, `require`, `fetch`, `Buffer`) exist inside the sandbox, and zero native C++ binaries are required across Windows, macOS, or Linux.
+- **Explicit Least-Privilege Capabilities:** Every tool declares only the `studio` methods it needs (`read:profile`, `read:own-items`, `read:friends-feed`, `write:memory-note`, `write:draft-post`, `emit:static-block`). Private keys, credentials, and your own friends-only posts are never exposed.
+- **Strict Peer-Feed Isolation:** `studio.getFriendsFeed()` strips both decrypted friends-only peer posts and unverified rows, and Studio refuses to save or run any tool combining `read:friends-feed` with `emit:static-block` so crawled peer data can never leak onto your public static site.
+- **Dry-Run First & Strict-CSP Static Output:** Runs default to dry-run preview. Applying emitted static blocks either upserts a signed Markdown `text` widget into `profile.layout` or writes a standalone `/pages/<slug>/index.html` rendered through `renderMarkdown()` with `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; base-uri 'none'; form-action 'none';`. Stored scripts (`user_tools`) stay strictly local in SQLite and are never exported.
+
+> [!NOTE]
+> **Static-Site Doctrine — Why run user/AI scripts locally at build time instead of in visitors' browsers?**
+> Allowing dynamic user plugins or LLM-written JavaScript to run live on a published social page would turn every profile into an XSS vector and break Webring Studio's hash-pinned Content Security Policy. By executing tools **locally inside a QuickJS-WASM sandbox at build time** and emitting only **sanitized, signed static Markdown/HTML**, you get malleable, customizable personal software while every visitor still receives a fast, zero-tracking, script-hardened static page.
+
+### Built-In Local LLM Assistant (Ollama / LM Studio)
+
+In **Advanced Mode → AI Agent (MCP)**, you can connect a local OpenAI-compatible model (such as **Ollama** on `http://127.0.0.1:11434/v1` or **LM Studio** on `http://127.0.0.1:1234/v1`) to manage Webring Studio on your behalf—syncing friends, summarizing your neighborhood feed, drafting queued posts, searching hubs, or drafting & repairing **Toolsmith** scripts—with zero cloud API keys required.
+
+- **Loopback-Only by Default:** Rejects non-localhost endpoints unless you explicitly opt in to a LAN/remote OpenAI-compatible server; optional API keys are sealed via Electron's OS keychain (`safeStorage`) and fail closed if unavailable.
+- **4096-Token Compact Tool Schemas:** Curated MCP tools are automatically compacted so local 7B–14B models (like `qwen2.5:7b` or `llama3.1:8b`) fit comfortably inside a default `4096`-token context window.
+- **Identical Security Gate & Persona Pinning:** Every tool call the local model makes routes through `WebringMcpServer.handleJsonRpc` with `personaId` unconditionally pinned to the active persona—so local writes stay **Held** for review and outward actions (like publishing or saving/running Toolsmith scripts) pause in **Pending Approvals** for your confirmation.
+
+> [!NOTE]
+> **Static-Site Doctrine — Why route a Local LLM through MCP approval gates instead of direct database writes?**
+> Even a local model running on your own GPU reads untrusted text when summarizing your friends' posts, making prompt injection a real risk. Routing every local-model action through the exact same **MCP tier policy, persona pinning, Held Changes queue, and human Pending Approvals** guarantees that an untrusted peer post can never silently publish, alter your `did:web`, or cross persona boundaries.
 
 ### Zero-Trust Federation (Bluesky & ActivityPub / Fediverse)
 
@@ -390,11 +438,16 @@ Requires Node 24 (see .nvmrc). Run `nvm use` before `npm ci`.
 | `electron/main.ts`, `electron/preload.ts` | App lifecycle, tray, IPC |
 | `electron/editContextMenu.ts` | The right-click menu (Cut/Copy/Paste, spelling, link actions) |
 | `electron/db/database.ts` | SQLite schema and queries, and the signed site bundle |
-| `electron/services/` | Friend crawler, webrings, site generator, publisher (SFTP/FTP, GitHub Pages, Community Relay), personas, scheduler, guided setup (`setupService.ts`, `githubAuth.ts`), identity recovery (`identityRecovery.ts`), local feed ranking (`feedRanking.ts`), and federation bridges (`atprotoBridge.ts`, `activityPubBridge.ts`) |
+| `electron/services/` | Friend crawler, webrings, site generator, publisher (SFTP/FTP, GitHub Pages, Community Relay), personas, scheduler, guided setup (`setupService.ts`, `githubAuth.ts`), identity recovery (`identityRecovery.ts`), local feed ranking (`feedRanking.ts`), QuickJS-WASM Toolsmith (`toolExecutor.ts`), Local LLM Agent bridge (`localLlmAgent.ts`), and federation bridges (`atprotoBridge.ts`, `activityPubBridge.ts`) |
 | `electron/mcp/` | MCP server (stdio CLI, and loopback HTTP/SSE) |
 | `electron/security/` | Keychain encryption, private-network guard, SOCKS5/HTTP proxy for syncing and the Studio window |
 | `src/shared/schema.ts` | Data schemas (zod), signing and verification, `did:web` |
-| `src/studio/App.tsx` | The Studio UI |
+| `src/shared/friendsCrypto.ts` | End-to-end encrypted (`X25519 + HKDF-SHA256 + AES-256-GCM`) Friends-Only static feed envelopes with chaff-padded recipient slots |
+| `src/shared/copy.ts` | Simple vs. Advanced Mode definitions, plain-language copy dictionary, and mode fallback routing |
+| `src/studio/App.tsx` | The Studio UI (Simple Mode & Advanced Mode navigation) |
+| `src/studio/ToolsmithPanel.tsx` | Advanced-Mode QuickJS-WASM Toolsmith workshop UI (templates, capability picker, dry-run, Local LLM drafting & repair) |
+| `src/studio/LocalLlmPanel.tsx` | Built-in Ollama / LM Studio assistant chat & provider auto-detection UI |
+| `src/studio/TaskFirstHelp.tsx` | Simple-Mode task-first onboarding & plain-English static-social guides |
 | `src/studio/SiteDesignPanel.tsx` | Site Design: look & feel options and page layout blocks |
 | `src/studio/SetupWizard.tsx` | The first-run setup wizard and the Setup & Health card |
 | `src/studio/FriendEditor.tsx` | The inline editor for a friend's details |
