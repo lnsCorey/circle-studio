@@ -1,5 +1,5 @@
 import * as crypto from 'crypto';
-import type { StudioDatabase, PairedMobileDeviceRecord } from '../db/database';
+import { canonicalBlockSiteKey, type StudioDatabase, type PairedMobileDeviceRecord } from '../db/database';
 import { normalizeSiteUrl, siteUrlToDidWeb } from '../../src/shared/schema';
 
 export interface MobileBridgeAesEnvelope {
@@ -19,7 +19,7 @@ export interface MobilePairingResult {
 }
 
 export interface MobileCommandPayload {
-  action: 'create_post' | 'set_now' | 'interact' | 'mark_viewed';
+  action: 'create_post' | 'set_now' | 'interact' | 'mark_viewed' | 'add_friend';
   title?: string;
   commentary?: string;
   tags?: string[];
@@ -29,6 +29,9 @@ export interface MobileCommandPayload {
   targetUrl?: string;
   canonicalUrl?: string;
   viewed?: boolean;
+  siteUrl?: string;
+  displayName?: string;
+  visibility?: 'public' | 'private';
   createdAt?: string;
 }
 
@@ -42,7 +45,7 @@ export interface MobileSyncSummary {
   errors: string[];
 }
 
-const ALLOWED_MOBILE_ACTIONS = new Set(['create_post', 'set_now', 'interact', 'mark_viewed']);
+const ALLOWED_MOBILE_ACTIONS = new Set(['create_post', 'set_now', 'interact', 'mark_viewed', 'add_friend']);
 
 type FetchFn = typeof fetch;
 
@@ -256,16 +259,76 @@ export async function pushMobileFeedSnapshot(
   const curated = db.getCuratedNetworkFeed();
   const viewed = new Set(db.getViewedFeedUrls());
 
+  const allItems = db.getItems();
+  const likedUrls = Array.from(
+    new Set(
+      allItems
+        .filter((i) => i.type === 'like' && typeof i.targetUrl === 'string' && i.targetUrl.trim() !== '')
+        .map((i) => i.targetUrl!.trim())
+    )
+  ).slice(0, 500);
+
+  const blockedSiteKeys = new Set(
+    db
+      .getModeration()
+      .filter((m) => m.action === 'block')
+      .map((m) => canonicalBlockSiteKey(m.siteUrl))
+  );
+
+  const friends = db
+    .getFriends()
+    .filter((f) => !blockedSiteKeys.has(canonicalBlockSiteKey(f.siteUrl)))
+    .sort((a, b) => {
+      const aMutual = a.connectionState === 'friend' ? 0 : 1;
+      const bMutual = b.connectionState === 'friend' ? 0 : 1;
+      if (aMutual !== bMutual) return aMutual - bMutual;
+      return (a.displayName || a.siteUrl).localeCompare(b.displayName || b.siteUrl);
+    })
+    .slice(0, 150)
+    .map((f) => ({
+      id: f.id,
+      displayName: f.displayName || f.handle || f.siteUrl,
+      handle: f.handle || '',
+      siteUrl: f.siteUrl,
+      bio: (f.bio || '').slice(0, 180),
+      connectionState: f.connectionState,
+      visibility: f.visibility,
+      isAgent: Boolean(f.isAgent),
+    }));
+
+  const rawAvatar = (profile.avatarUrl || '').trim();
+  const resolvedAvatarUrl =
+    /^https?:\/\//i.test(rawAvatar)
+      ? rawAvatar
+      : rawAvatar && !rawAvatar.startsWith('data:') && !rawAvatar.startsWith('file:')
+        ? `${ownerSiteUrl.replace(/\/+$/, '')}/${rawAvatar.replace(/^\/+/, '')}`
+        : '';
+
+  const customLinks = Array.isArray(profile.customLinks)
+    ? profile.customLinks
+        .filter((l) => l && typeof l.url === 'string' && /^https?:\/\//i.test(l.url.trim()))
+        .slice(0, 8)
+        .map((l) => ({ label: String(l.label || l.url).slice(0, 60), url: l.url.trim() }))
+    : [];
+
   const snapshot = {
     v: 1,
     generatedAt: new Date().toISOString(),
     profile: {
       displayName: profile.displayName,
       handle: profile.handle,
+      tagline: (profile.tagline || '').slice(0, 160),
+      bio: (profile.bio || '').slice(0, 600),
+      location: (profile.location || '').slice(0, 120),
+      avatarUrl: resolvedAvatarUrl,
       siteUrl: ownerSiteUrl,
       did: ownerDid,
       now: profile.now || null,
+      links: customLinks,
+      lastPublishedAt: profile.publishSettings?.lastDeployedTarget?.publishedAt || null,
     },
+    friends,
+    likedUrls,
     feed: curated.entries.slice(0, 80).map((e) => ({
       id: e.id,
       friendName: e.friendName,
@@ -281,8 +344,7 @@ export async function pushMobileFeedSnapshot(
       verified: Boolean(e.verifiedSignature),
       viewed: viewed.has(e.canonicalUrl),
     })),
-    ownRecentPosts: db
-      .getItems()
+    ownRecentPosts: allItems
       .slice(0, 20)
       .map((i) => ({
         id: i.id,
@@ -329,6 +391,7 @@ export async function syncMobileBridgeForHub(
   opts: {
     fetchImpl?: FetchFn;
     onAutoPublish?: () => Promise<void> | void;
+    onFriendAdded?: (friendId: string, siteUrl: string) => Promise<void> | void;
   } = {}
 ): Promise<MobileSyncSummary> {
   const cleanHub = normalizeHubUrl(hubUrl);
@@ -429,6 +492,38 @@ export async function syncMobileBridgeForHub(
         } else if (cmd.action === 'mark_viewed') {
           const url = String(cmd.canonicalUrl || '').trim();
           if (url) db.setFeedItemViewed(url, cmd.viewed !== false);
+        } else if (cmd.action === 'add_friend') {
+          const rawSite = String(cmd.siteUrl || cmd.targetUrl || '').trim();
+          let parsedSite: URL | null = null;
+          try {
+            const u = new URL(rawSite);
+            if (u.protocol === 'https:' || u.protocol === 'http:') parsedSite = u;
+          } catch {
+            parsedSite = null;
+          }
+          if (!parsedSite) {
+            summary.commandsRejected++;
+            ackIds.push(row.id);
+            continue;
+          }
+          const cleanSiteUrl = normalizeSiteUrl(parsedSite.href);
+          const visibility = cmd.visibility === 'private' ? 'private' : 'public';
+          const displayName = String(cmd.displayName || cmd.title || parsedSite.hostname).trim().slice(0, 120);
+          const added = db.addOrUpdateFriend({
+            siteUrl: cleanSiteUrl,
+            displayName: displayName || parsedSite.hostname,
+            visibility,
+          });
+          if (opts.onFriendAdded) {
+            try {
+              await opts.onFriendAdded(added.id, cleanSiteUrl);
+            } catch {
+              // Non-fatal: friend is still added; next scheduled crawl will fetch manifest
+            }
+          }
+          if (visibility === 'public' && localDev.allowAutoPublish) {
+            shouldAutoPublish = true;
+          }
         }
 
         summary.commandsProcessed++;
@@ -480,4 +575,34 @@ export async function syncMobileBridgeForHub(
   }
 
   return summary;
+}
+
+/**
+ * Syncs all active paired mobile bridges for a persona (drains queued E2EE commands,
+ * pushes fresh E2EE feed snapshots, and invokes `onAutoPublish` if any publishable
+ * command came from an auto-publish device). Fast no-op when no devices are paired.
+ */
+export async function syncAllMobileBridges(
+  db: StudioDatabase,
+  opts: {
+    fetchImpl?: FetchFn;
+    onAutoPublish?: () => Promise<void> | void;
+    onFriendAdded?: (friendId: string, siteUrl: string) => Promise<void> | void;
+  } = {}
+): Promise<MobileSyncSummary[]> {
+  const hubs = Array.from(
+    new Set(
+      db
+        .listPairedMobileDevices()
+        .filter((d) => d.status === 'active')
+        .map((d) => d.hubUrl)
+    )
+  );
+  if (hubs.length === 0) return [];
+  const results: MobileSyncSummary[] = [];
+  for (const hubUrl of hubs) {
+    const summary = await syncMobileBridgeForHub(db, hubUrl, opts);
+    results.push(summary);
+  }
+  return results;
 }
