@@ -19,7 +19,7 @@ export interface MobilePairingResult {
 }
 
 export interface MobileCommandPayload {
-  action: 'create_post' | 'set_now' | 'interact' | 'mark_viewed';
+  action: 'create_post' | 'set_now' | 'interact' | 'mark_viewed' | 'add_friend';
   title?: string;
   commentary?: string;
   tags?: string[];
@@ -29,6 +29,9 @@ export interface MobileCommandPayload {
   targetUrl?: string;
   canonicalUrl?: string;
   viewed?: boolean;
+  siteUrl?: string;
+  displayName?: string;
+  visibility?: 'public' | 'private';
   createdAt?: string;
 }
 
@@ -42,7 +45,7 @@ export interface MobileSyncSummary {
   errors: string[];
 }
 
-const ALLOWED_MOBILE_ACTIONS = new Set(['create_post', 'set_now', 'interact', 'mark_viewed']);
+const ALLOWED_MOBILE_ACTIONS = new Set(['create_post', 'set_now', 'interact', 'mark_viewed', 'add_friend']);
 
 type FetchFn = typeof fetch;
 
@@ -388,6 +391,7 @@ export async function syncMobileBridgeForHub(
   opts: {
     fetchImpl?: FetchFn;
     onAutoPublish?: () => Promise<void> | void;
+    onFriendAdded?: (friendId: string, siteUrl: string) => Promise<void> | void;
   } = {}
 ): Promise<MobileSyncSummary> {
   const cleanHub = normalizeHubUrl(hubUrl);
@@ -488,6 +492,38 @@ export async function syncMobileBridgeForHub(
         } else if (cmd.action === 'mark_viewed') {
           const url = String(cmd.canonicalUrl || '').trim();
           if (url) db.setFeedItemViewed(url, cmd.viewed !== false);
+        } else if (cmd.action === 'add_friend') {
+          const rawSite = String(cmd.siteUrl || cmd.targetUrl || '').trim();
+          let parsedSite: URL | null = null;
+          try {
+            const u = new URL(rawSite);
+            if (u.protocol === 'https:' || u.protocol === 'http:') parsedSite = u;
+          } catch {
+            parsedSite = null;
+          }
+          if (!parsedSite) {
+            summary.commandsRejected++;
+            ackIds.push(row.id);
+            continue;
+          }
+          const cleanSiteUrl = normalizeSiteUrl(parsedSite.href);
+          const visibility = cmd.visibility === 'private' ? 'private' : 'public';
+          const displayName = String(cmd.displayName || cmd.title || parsedSite.hostname).trim().slice(0, 120);
+          const added = db.addOrUpdateFriend({
+            siteUrl: cleanSiteUrl,
+            displayName: displayName || parsedSite.hostname,
+            visibility,
+          });
+          if (opts.onFriendAdded) {
+            try {
+              await opts.onFriendAdded(added.id, cleanSiteUrl);
+            } catch {
+              // Non-fatal: friend is still added; next scheduled crawl will fetch manifest
+            }
+          }
+          if (visibility === 'public' && localDev.allowAutoPublish) {
+            shouldAutoPublish = true;
+          }
         }
 
         summary.commandsProcessed++;
@@ -551,6 +587,7 @@ export async function syncAllMobileBridges(
   opts: {
     fetchImpl?: FetchFn;
     onAutoPublish?: () => Promise<void> | void;
+    onFriendAdded?: (friendId: string, siteUrl: string) => Promise<void> | void;
   } = {}
 ): Promise<MobileSyncSummary[]> {
   const hubs = Array.from(

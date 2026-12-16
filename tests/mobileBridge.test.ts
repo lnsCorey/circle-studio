@@ -159,27 +159,46 @@ describe('Mobile Companion Phase 2: E2EE Pairing, Snapshot Push & Auto-Publishin
           phoneCreds.bridgeKey
         ),
       },
+      {
+        id: 104,
+        deviceId: phoneCreds.deviceId,
+        encryptedCommand: encryptMobilePayload(
+          {
+            action: 'add_friend',
+            siteUrl: 'https://carol.example/',
+            displayName: 'Carol',
+            visibility: 'public',
+          },
+          phoneCreds.bridgeKey
+        ),
+      },
     ];
 
     // 3. Desktop syncs bridge -> executes valid commands, rejects rotate_keys, pushes E2EE snapshot, triggers auto-publish
     let autoPublishCalls = 0;
+    const addedFriends: string[] = [];
     const summary = await syncMobileBridgeForHub(db, 'https://hub.example', {
       fetchImpl: mockFetch,
+      onFriendAdded: (_id, siteUrl) => {
+        addedFriends.push(siteUrl);
+      },
       onAutoPublish: async () => {
         autoPublishCalls++;
       },
     });
 
-    expect(summary.commandsProcessed).toBe(2);
+    expect(summary.commandsProcessed).toBe(3);
     expect(summary.commandsRejected).toBe(1);
     expect(summary.snapshotPushed).toBe(true);
     expect(summary.autoPublishTriggered).toBe(true);
     expect(autoPublishCalls).toBe(1);
-    expect(ackedIds).toEqual([101, 102, 103]);
+    expect(ackedIds).toEqual([101, 102, 103, 104]);
+    expect(addedFriends).toEqual(['https://carol.example']);
 
-    // Verify local SQLite was updated with the mobile post & Now status
+    // Verify local SQLite was updated with the mobile post, Now status & new friend
     expect(db.getItems().some((i) => i.title === 'Posted from the train')).toBe(true);
     expect(db.getProfile().now?.text).toBe('Testing Mobile Companion PWA');
+    expect(db.getFriends().some((f) => f.siteUrl === 'https://carol.example')).toBe(true);
 
     // Verify Hub received opaque ciphertext (no plaintext) that the phone can decrypt
     expect(lastSnapshotCiphertext).not.toContain('Hello from Alice');
@@ -192,8 +211,9 @@ describe('Mobile Companion Phase 2: E2EE Pairing, Snapshot Push & Auto-Publishin
     expect(decryptedSnap.profile.bio).toBe('Building sovereign Small Web tools.');
     expect(decryptedSnap.profile.location).toBe('Earth');
     expect(decryptedSnap.profile.now?.text).toBe('Testing Mobile Companion PWA');
-    expect(decryptedSnap.friends).toHaveLength(1);
-    expect(decryptedSnap.friends[0]?.siteUrl).toBe('https://alice.example');
+    expect(decryptedSnap.friends).toHaveLength(2);
+    expect(decryptedSnap.friends.map((f) => f.siteUrl)).toContain('https://alice.example');
+    expect(decryptedSnap.friends.map((f) => f.siteUrl)).toContain('https://carol.example');
     expect(decryptedSnap.feed[0]?.title).toBe('Hello from Alice');
     expect(decryptedSnap.feed[0]?.audience).toBe('friends');
 

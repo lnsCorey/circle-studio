@@ -176,6 +176,9 @@ async function runMobileBridgePollForAllPersonas(): Promise<void> {
         if (!hasActiveDevice) return;
         await scheduler.runExclusive(record.id, async () => {
           const summaries = await syncAllMobileBridges(ctx.db, {
+            onFriendAdded: async (_friendId, siteUrl) => {
+              await ctx.ringCrawler.crawlFriendSite(siteUrl).catch(() => {});
+            },
             onAutoPublish: async () => {
               const dest = resolveMobileAutoPublishDestination(ctx, record.id);
               const res = await runScheduledPublish(ctx, dest, false, publishPaths());
@@ -549,6 +552,9 @@ async function initServices() {
             const summary = summarizeSync(await runSyncAll(ctx));
             // Drain queued E2EE mobile commands & push fresh E2EE feed snapshot (non-fatal if hub offline)
             await syncAllMobileBridges(ctx.db, {
+              onFriendAdded: async (_friendId, siteUrl) => {
+                await ctx.ringCrawler.crawlFriendSite(siteUrl).catch(() => {});
+              },
               onAutoPublish: async () => {
                 const dest = resolveMobileAutoPublishDestination(ctx, personaId);
                 const res = await runScheduledPublish(ctx, dest, false, publishPaths());
@@ -2615,6 +2621,9 @@ function registerIpcHandlers() {
     const ctx = personaManager.getActiveContext();
     return scheduler.runExclusive(ctx.persona.id, () =>
       syncAllMobileBridges(ctx.db, {
+        onFriendAdded: async (_friendId, siteUrl) => {
+          await ctx.ringCrawler.crawlFriendSite(siteUrl).catch(() => {});
+        },
         onAutoPublish: async () => {
           const dest = resolveMobileAutoPublishDestination(ctx, ctx.persona.id);
           const res = await runScheduledPublish(ctx, dest, false, publishPaths());

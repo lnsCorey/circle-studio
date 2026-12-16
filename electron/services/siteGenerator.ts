@@ -2346,6 +2346,142 @@ ${AVATAR_PAGE_SCRIPT}
           }
         });
       }
+
+      // Mobile-aware handoff for webring:// links (keeps Desktop Studio protocol unchanged)
+      const isMobileBrowser =
+        window.parent === window &&
+        ((window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+          /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || ''));
+
+      if (isMobileBrowser) {
+        const HUB_STORAGE_KEY = 'webring-companion-hub-url';
+        function showMobileHandoffModal(rawHref) {
+          let params;
+          try {
+            const qIdx = rawHref.indexOf('?');
+            params = new URLSearchParams(qIdx >= 0 ? rawHref.slice(qIdx + 1) : '');
+          } catch (e) {
+            params = new URLSearchParams();
+          }
+          const action = params.get('action') || 'friend';
+          const targetUrl = params.get('targetUrl') || profile.siteUrl || window.location.href;
+          const title = params.get('title') || profile.displayName || '';
+          const actionLabels = {
+            friend: 'Add to Friend Ring',
+            like: 'Like Post',
+            comment: 'Reply to Post',
+            share: 'Share Post',
+            'join-ring': 'Join Webring'
+          };
+          const headingText = actionLabels[action] || 'Webring Action';
+
+          const existing = document.getElementById('webring-mobile-handoff');
+          if (existing) existing.remove();
+
+          const backdrop = document.createElement('div');
+          backdrop.id = 'webring-mobile-handoff';
+          backdrop.setAttribute('role', 'dialog');
+          backdrop.setAttribute('aria-modal', 'true');
+          backdrop.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,0.82);backdrop-filter:blur(4px);display:flex;align-items:flex-end;justify-content:center;padding:12px;';
+
+          const card = document.createElement('div');
+          card.style.cssText = 'width:100%;max-width:480px;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:16px;padding:16px;font-family:system-ui,-apple-system,sans-serif;display:flex;flex-direction:column;gap:10px;';
+
+          const head = document.createElement('div');
+          head.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;';
+          const h3 = document.createElement('div');
+          h3.style.cssText = 'font-weight:800;font-size:16px;';
+          h3.textContent = headingText + ' (Mobile)';
+          const closeBtn = document.createElement('button');
+          closeBtn.type = 'button';
+          closeBtn.textContent = '✕';
+          closeBtn.setAttribute('aria-label', 'Close');
+          closeBtn.style.cssText = 'background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:8px;padding:4px 10px;cursor:pointer;font-weight:700;';
+          closeBtn.addEventListener('click', function() { backdrop.remove(); });
+          head.appendChild(h3);
+          head.appendChild(closeBtn);
+          card.appendChild(head);
+
+          const desc = document.createElement('div');
+          desc.style.cssText = 'font-size:12px;color:#94a3b8;line-height:1.45;word-break:break-all;';
+          desc.textContent = (title ? title + ' — ' : '') + targetUrl;
+          card.appendChild(desc);
+
+          const label = document.createElement('label');
+          label.style.cssText = 'font-size:12px;font-weight:600;color:#cbd5e1;';
+          label.textContent = 'Your Webring Companion Hub URL:';
+          const hubInput = document.createElement('input');
+          hubInput.type = 'url';
+          hubInput.placeholder = 'https://your-hub.example';
+          hubInput.value = (function() { try { return localStorage.getItem(HUB_STORAGE_KEY) || ''; } catch (e) { return ''; } })();
+          hubInput.style.cssText = 'width:100%;background:#020617;color:#f8fafc;border:1px solid #334155;border-radius:10px;padding:10px 12px;font-size:14px;';
+          card.appendChild(label);
+          card.appendChild(hubInput);
+
+          const errEl = document.createElement('div');
+          errEl.style.cssText = 'font-size:12px;color:#fda4af;display:none;';
+          card.appendChild(errEl);
+
+          const openBtn = document.createElement('button');
+          openBtn.type = 'button';
+          openBtn.textContent = 'Open in Mobile Companion ↗';
+          openBtn.style.cssText = 'width:100%;background:#6366f1;color:#fff;border:0;border-radius:10px;padding:11px 14px;font-size:14px;font-weight:700;cursor:pointer;';
+          openBtn.addEventListener('click', function() {
+            const rawHub = (hubInput.value || '').trim();
+            let parsedHub;
+            try {
+              const candidate = /^https?:\/\//i.test(rawHub) ? rawHub : 'https://' + rawHub;
+              parsedHub = new URL(candidate);
+              if (parsedHub.protocol !== 'https:' && parsedHub.protocol !== 'http:') parsedHub = null;
+            } catch (e) {
+              parsedHub = null;
+            }
+            if (!parsedHub) {
+              errEl.textContent = 'Enter a valid https:// Hub URL where your Companion PWA is hosted.';
+              errEl.style.display = 'block';
+              return;
+            }
+            const cleanHub = parsedHub.origin + parsedHub.pathname.replace(/\/+$/, '');
+            try { localStorage.setItem(HUB_STORAGE_KEY, cleanHub); } catch (e) {}
+            const frag = new URLSearchParams();
+            frag.set('action', action);
+            frag.set('targetUrl', targetUrl);
+            if (title) frag.set('title', title);
+            window.location.href = cleanHub + '/app/#' + frag.toString();
+          });
+          card.appendChild(openBtn);
+
+          const row = document.createElement('div');
+          row.style.cssText = 'display:flex;gap:8px;';
+          const copyBtn = document.createElement('button');
+          copyBtn.type = 'button';
+          copyBtn.textContent = 'Copy URL';
+          copyBtn.style.cssText = 'flex:1;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:10px;padding:9px 10px;font-size:12px;font-weight:600;cursor:pointer;';
+          copyBtn.addEventListener('click', function() {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(targetUrl).then(function() { copyBtn.textContent = 'Copied ✓'; }).catch(function() {});
+            }
+          });
+          const desktopLink = document.createElement('a');
+          desktopLink.href = rawHref;
+          desktopLink.textContent = 'Try Desktop App';
+          desktopLink.style.cssText = 'flex:1;text-align:center;text-decoration:none;background:#1e293b;color:#94a3b8;border:1px solid #334155;border-radius:10px;padding:9px 10px;font-size:12px;font-weight:600;';
+          row.appendChild(copyBtn);
+          row.appendChild(desktopLink);
+          card.appendChild(row);
+
+          backdrop.addEventListener('click', function(e) { if (e.target === backdrop) backdrop.remove(); });
+          backdrop.appendChild(card);
+          document.body.appendChild(backdrop);
+        }
+
+        root.addEventListener('click', function(ev) {
+          const anchor = ev.target && ev.target.closest ? ev.target.closest('a[href^="webring://"]') : null;
+          if (!anchor) return;
+          ev.preventDefault();
+          showMobileHandoffModal(anchor.getAttribute('href') || '');
+        });
+      }
     })();
   </script>${preview ? PREVIEW_BRIDGE : ''}
 </body>
