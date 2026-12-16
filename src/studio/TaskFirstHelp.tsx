@@ -155,6 +155,22 @@ export const HOW_DO_I_GUIDES: HowToGuide[] = [
     targetTab: 'data',
   },
   {
+    id: 'mobile-companion',
+    title: 'Use the Mobile Companion App on my phone',
+    time: '2 min',
+    summary: 'Read your feed, reply with Markdown & emojis, queue posts, and add friends from your phone — without putting your private keys on a server.',
+    steps: [
+      'Open My Profile in Desktop Studio and scroll to Mobile Companion.',
+      'Choose a Webring Hub with Mobile Bridge enabled, name your phone, choose whether to allow Auto-Publish, and generate a Pairing QR Code + 6-digit PIN.',
+      'Scan the QR code with your phone camera, confirm the 6-digit PIN, and install the Companion PWA to your home screen.',
+      'Use Feed (All / Friends Only 🔒), Post (with Markdown toolbar & emoji picker), Friends (with + Add Friend and public profile links), Queue (edit or cancel pending items), and Me (your profile preview & live site link).',
+      'While Desktop Studio is open, it automatically polls your Hub every 5 minutes (or click Sync Now), applies your queued actions, signs and publishes your site, and pushes a fresh encrypted feed snapshot back to your phone.',
+      'Tip: On Android, tap Share → Webring Companion on any friend’s website (or tap + Add to Friend Ring on mobile) to queue adding them right from your phone.',
+    ],
+    actionLabel: 'Open My Profile',
+    targetTab: 'profile',
+  },
+  {
     id: 'connect-ai',
     title: 'Connect an AI assistant to help manage my site',
     time: '2 min',
@@ -204,6 +220,13 @@ export const HOW_IT_WORKS_CARDS: ExplainerCard[] = [
     body: 'Public posts are readable by anyone who visits your website. Friends-Only 🔒 posts are encrypted on your computer so only mutual friends you accepted can unlock them. Your private friends list, muted list, saved bookmarks, and drafts never leave your computer.',
     whyItMatters:
       'You can share broadly like a blog or privately like a close group chat — while keeping your personal social graph to yourself.',
+  },
+  {
+    id: 'mobile-remote-control',
+    title: 'Your phone is an encrypted remote control; your computer stays the vault',
+    body: 'The Mobile Companion PWA never stores your master signing key or website publishing password. Instead, Desktop Studio encrypts a compact snapshot of your feed, friends, and profile with AES-256-GCM before uploading it to your Hub, and your phone encrypts any queued posts, likes, replies, or friend requests back to your computer.',
+    whyItMatters:
+      'You get a fast, installable mobile social experience while the Hub sees only scrambled ciphertext — and if you lose your phone, one click on Revoke in Desktop Studio cuts it off instantly without rotating your main identity key.',
   },
   {
     id: 'blocking-limits',
