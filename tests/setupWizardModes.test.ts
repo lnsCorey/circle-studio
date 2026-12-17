@@ -294,4 +294,23 @@ describe('Multi-Mode Setup Wizard (Relay / GitHub Pages / Personal Web Host)', (
 
     ctx.db.close();
   });
+
+  it('emits syntactically valid inline JavaScript in exported index.html', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'webring-site-js-'));
+    tempDirs.push(tmpDir);
+    const outDir = path.join(tmpDir, 'out');
+    const ctx = makeCtx(tmpDir);
+    ctx.db.updateProfile({
+      displayName: 'Player Number One',
+      siteUrl: 'https://lnscorey.github.io/player-number-one',
+    });
+    ctx.siteGenerator.generateToDirectory(outDir);
+    const html = fs.readFileSync(path.join(outDir, 'index.html'), 'utf8');
+    const scriptMatches = Array.from(html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi));
+    expect(scriptMatches.length).toBeGreaterThan(0);
+    for (const m of scriptMatches) {
+      expect(() => new Function(m[1])).not.toThrow();
+    }
+    ctx.db.close();
+  });
 });

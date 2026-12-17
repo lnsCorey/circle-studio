@@ -2430,7 +2430,7 @@ ${AVATAR_PAGE_SCRIPT}
             const rawHub = (hubInput.value || '').trim();
             let parsedHub;
             try {
-              const candidate = /^https?:\/\//i.test(rawHub) ? rawHub : 'https://' + rawHub;
+              const candidate = new RegExp('^https?://', 'i').test(rawHub) ? rawHub : 'https://' + rawHub;
               parsedHub = new URL(candidate);
               if (parsedHub.protocol !== 'https:' && parsedHub.protocol !== 'http:') parsedHub = null;
             } catch (e) {
@@ -2441,7 +2441,7 @@ ${AVATAR_PAGE_SCRIPT}
               errEl.style.display = 'block';
               return;
             }
-            const cleanHub = parsedHub.origin + parsedHub.pathname.replace(/\/+$/, '');
+            const cleanHub = parsedHub.origin + parsedHub.pathname.replace(new RegExp('/+$'), '');
             try { localStorage.setItem(HUB_STORAGE_KEY, cleanHub); } catch (e) {}
             const frag = new URLSearchParams();
             frag.set('action', action);
