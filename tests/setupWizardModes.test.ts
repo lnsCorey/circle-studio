@@ -212,6 +212,7 @@ describe('Multi-Mode Setup Wizard (Relay / GitHub Pages / Personal Web Host)', (
     expect(res.repo).toBe('pete-the-pm');
     expect(res.branch).toBe('gh-pages');
     expect(res.siteUrl).toBe('https://my-webring-org.github.io/pete-the-pm');
+    expect(ctx.db.getProfile().handle).toBe('pete-the-pm@my-webring-org.github.io');
     expect(calls[0]).toEqual({ owner: 'my-webring-org', repo: 'pete-the-pm', isOrg: true });
 
     // Existing non-empty repo requires confirmation
