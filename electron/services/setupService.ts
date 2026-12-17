@@ -387,11 +387,15 @@ export async function configureGitHubSite(
   // A <login>.github.io repo is served from its default branch; other repos use gh-pages unless overridden
   const branch = requestedBranch || (isUserPagesRepo(owner, repo) ? result.defaultBranch : 'gh-pages');
 
-  // A handle still showing the placeholder address follows the new one
+  // A handle still showing the placeholder address follows the new site URL
+  // (for subpath project repos like https://owner.github.io/my-site, use my-site@owner.github.io so personas don't collide)
   const placeholderHandle = !profile.handle || profile.handle === new URL(PLACEHOLDER_SITE_URL).hostname;
+  const parsedSiteUrl = new URL(siteUrl);
+  const repoSlug = parsedSiteUrl.pathname.replace(/^\/+|\/+$/g, '');
+  const derivedHandle = repoSlug ? `${repoSlug}@${parsedSiteUrl.hostname}` : parsedSiteUrl.hostname;
   ctx.db.updateProfile({
     siteUrl,
-    ...(placeholderHandle ? { handle: new URL(siteUrl).hostname } : {}),
+    ...(placeholderHandle ? { handle: derivedHandle } : {}),
     publishSettings: { githubOwner: owner, githubRepo: repo, githubBranch: branch },
   });
   ctx.db.updateSetupState({ lastLiveCheck: undefined });
