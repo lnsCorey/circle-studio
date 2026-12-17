@@ -307,6 +307,7 @@ export async function connectGitHub(
   ctx.db.updateProfile(
     {
       publishSettings: {
+        deployMethod: 'github',
         githubToken: clean,
         // Keep a repo the user already set up (it may belong to an organization); otherwise use their account
         ...(!settings.githubRepo || !signedInAsOther ? { githubOwner: user.login } : {}),

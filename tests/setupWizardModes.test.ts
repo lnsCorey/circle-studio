@@ -7,7 +7,7 @@ import type { KeyCipher } from '../electron/security/keyVault';
 import { StudioDatabase } from '../electron/db/database';
 import { StaticSiteGenerator } from '../electron/services/siteGenerator';
 import { SitePublisher } from '../electron/services/publisher';
-import { configureGitHubSite, getSetupStatus, publishGitHubSite } from '../electron/services/setupService';
+import { configureGitHubSite, connectGitHub, getSetupStatus, publishGitHubSite } from '../electron/services/setupService';
 import type { ActivePersonaContext } from '../electron/services/personaManager';
 
 function makeMockMachineCipher(machineSecret: string): KeyCipher {
@@ -248,6 +248,33 @@ describe('Multi-Mode Setup Wizard (Relay / GitHub Pages / Personal Web Host)', (
     expect(status.steps.find((s) => s.id === 'profile')?.state).toBe('done');
     expect(status.steps.find((s) => s.id === 'github')?.state).toBe('todo');
     expect(status.nextStep).toBe('github');
+
+    ctx.db.close();
+  });
+
+  it('switches deployMethod to github and exposes githubLogin immediately after connectGitHub', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'webring-setup-gh-token-'));
+    tempDirs.push(tmpDir);
+    const ctx = makeCtx(tmpDir);
+    ctx.db.updateProfile({
+      displayName: 'Player Number Two',
+      publishSettings: { deployMethod: 'relay' },
+    });
+
+    const fakeGithub = {
+      getGitHubUser: async () => ({ login: 'lnscorey', name: 'Corey' }),
+      createPagesRepo: async () => ({ status: 'created' as const, owner: 'lnscorey', repo: 'test', defaultBranch: 'main' }),
+      getPagesBuildStatus: async () => ({ status: 'built' as const }),
+    };
+
+    const user = await connectGitHub(ctx, 'ghp_test_token_123', { github: fakeGithub });
+    expect(user.login).toBe('lnscorey');
+
+    const status = await getSetupStatus(ctx, { checkGitHub: true }, { github: fakeGithub });
+    expect(status.deployMethod).toBe('github');
+    expect(status.githubLogin).toBe('lnscorey');
+    expect(status.steps.find((s) => s.id === 'github')?.state).toBe('done');
+    expect(status.nextStep).toBe('site');
 
     ctx.db.close();
   });

@@ -388,13 +388,14 @@ export function SetupWizard(props: {
     run(async () => {
       await api.githubConnectToken(token.trim());
       setToken('');
+      setSelectedMode('github');
       await refresh(true);
       props.onChanged();
       go('site');
     });
 
   // --- Site
-  const githubLogin = status?.githubLogin || '';
+  const githubLogin = status?.githubLogin || (selectedMode === 'github' && stepState('github') === 'done' ? status?.githubOwner || '' : '');
   useEffect(() => {
     if (!status || repoInitialized) return;
     if (status.githubOwner) setCustomOwner(status.githubOwner);
