@@ -5220,6 +5220,23 @@ export const App: React.FC = () => {
                     />
                   </div>
 
+                  <div>
+                    <label htmlFor="profile-handle" className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                      Handle
+                    </label>
+                    <input
+                      id="profile-handle"
+                      type="text"
+                      value={handle}
+                      onChange={(e) => setHandle(e.target.value.replace(/^@+/, ''))}
+                      placeholder="username@yourdomain.com"
+                      className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm font-mono focus:border-indigo-500 focus:outline-none"
+                    />
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      Shown as @{handle || 'handle'} on your public profile.
+                    </p>
+                  </div>
+
                   <div className="text-xs text-slate-400 self-end pb-2">
                     Theme, colours and page layout are in{' '}
                     <button type="button" onClick={() => setActiveTab('preview')} className="text-indigo-300 hover:underline">
