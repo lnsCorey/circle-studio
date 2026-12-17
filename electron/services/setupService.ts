@@ -127,9 +127,7 @@ export async function getSetupStatus(
         ? 'github'
         : settings.host?.trim()
           ? 'remote'
-          : settings.exportPath?.trim() && !settings.relayUrl?.trim()
-            ? 'local'
-            : 'relay';
+          : 'relay';
   const steps: SetupStep[] = [];
   const add = (id: SetupStepId, state: SetupStepState, detail: string, titleOverride?: string) =>
     steps.push({ id, title: titleOverride || STEP_TITLES[id], state, detail });

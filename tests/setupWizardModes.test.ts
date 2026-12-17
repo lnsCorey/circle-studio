@@ -231,4 +231,24 @@ describe('Multi-Mode Setup Wizard (Relay / GitHub Pages / Personal Web Host)', (
 
     ctx.db.close();
   });
+
+  it('does not treat a default exportPath on a new named persona as Local mode or skip Hosting', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'webring-setup-export-'));
+    tempDirs.push(tmpDir);
+    const ctx = makeCtx(tmpDir);
+    ctx.db.updateProfile({
+      displayName: 'Player Number Two',
+      publishSettings: {
+        exportPath: path.join(tmpDir, 'exported-site'),
+      },
+    });
+
+    const status = await getSetupStatus(ctx, { checkGitHub: false });
+    expect(status.deployMethod).toBe('relay');
+    expect(status.steps.find((s) => s.id === 'profile')?.state).toBe('done');
+    expect(status.steps.find((s) => s.id === 'github')?.state).toBe('todo');
+    expect(status.nextStep).toBe('github');
+
+    ctx.db.close();
+  });
 });

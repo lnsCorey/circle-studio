@@ -282,9 +282,19 @@ export function SetupWizard(props: {
     void (async () => {
       setDeviceAvailable(await api.githubLoginAvailable().catch(() => false));
       const first = await refresh(true);
-      // Resume where the user left off; a brand-new persona starts with the explanation
+      // Resume where the user left off; never land on a screen outside the active deploy mode's flow.
+      const mode = first.deployMethod || selectedMode;
+      const validScreens: Screen[] =
+        mode === 'github' ? SCREENS : SCREENS.filter((s) => s !== 'site');
       const doneCount = first.steps.filter((s) => s.state === 'done').length;
-      setScreen(first.complete ? 'next' : doneCount === 0 ? 'welcome' : (first.nextStep as Screen));
+      if (first.complete) {
+        setScreen('next');
+      } else if (doneCount === 0) {
+        setScreen('welcome');
+      } else {
+        const candidate = (first.nextStep as Screen) || 'github';
+        setScreen(validScreens.includes(candidate) ? candidate : 'github');
+      }
     })();
     return () => {
       if (pollTimer.current) clearTimeout(pollTimer.current);
@@ -524,8 +534,10 @@ export function SetupWizard(props: {
 
   const dynamicStepLabel = (id: SetupStepId): string => {
     if (id === 'github') {
+      if (stepState('github') !== 'done' && screen !== 'site') return 'Hosting';
       if (selectedMode === 'relay') return 'Relay';
       if (selectedMode === 'remote') return 'Web Host';
+      if (selectedMode === 'local') return 'Local Folder';
       return 'GitHub';
     }
     return STEP_LABELS[id];
@@ -1160,7 +1172,14 @@ export function SetupWizard(props: {
             <>
               <h3 className="text-lg font-semibold">Create your site</h3>
               {!githubLogin ? (
-                <p className="text-sm text-amber-300">Connect GitHub first.</p>
+                <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-3">
+                  <p className="text-sm text-amber-200">
+                    Connect a hosting destination first (Free Community Relay, GitHub Pages, or your own web host) before setting your site address.
+                  </p>
+                  <button type="button" onClick={() => go('github')} className={primaryButton}>
+                    Choose Hosting Destination <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
               ) : siteResult || stepState('site') === 'done' ? (
                 <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-sm text-emerald-200 space-y-1">
                   <div className="flex items-center gap-2">
