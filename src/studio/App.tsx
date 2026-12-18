@@ -265,6 +265,7 @@ interface PublishSettingsState {
   fallbackRelayHandle?: string;
   fallbackRelayInviteCode?: string;
   deployMethod?: 'github' | 'remote' | 'relay' | 'local';
+  hubFeaturesEnabled?: boolean;
   lastDeployedTarget?: {
     method: 'github' | 'remote' | 'relay' | 'local';
     siteUrl: string;
@@ -3672,6 +3673,22 @@ export const App: React.FC = () => {
           ? 'remote'
           : 'github';
 
+  const hubFeaturesEnabled = Boolean(publishSettings.hubFeaturesEnabled);
+
+  const handleToggleHubFeatures = async (enabled: boolean) => {
+    const next = { ...publishSettings, hubFeaturesEnabled: enabled };
+    setPublishSettings(next);
+    await saveProfile({ publishSettings: next });
+    if (!enabled && activeTab === 'communities') {
+      setActiveTab(uiMode === 'simple' ? 'feed' : 'dashboard');
+    }
+    notify(
+      enabled
+        ? 'Webring Hub features enabled for this persona (Communities, Relay Hosting, and Mobile Companion unlocked).'
+        : 'Webring Hub features hidden for this persona. Studio is now in clean Standalone P2P mode.'
+    );
+  };
+
   const handleSelectDeployMethod = async (method: 'github' | 'remote' | 'relay') => {
     const nextSettings: PublishSettingsState = { ...publishSettings, deployMethod: method };
     setPublishSettings(nextSettings);
@@ -4269,12 +4286,16 @@ export const App: React.FC = () => {
       badge: allFriends.length,
       alert: friendNotices.length ? `${friendNotices.length} added you` : undefined,
     },
-    {
-      id: 'communities',
-      label: 'Communities',
-      icon: <Globe className="w-4 h-4 shrink-0" />,
-      badge: webringHubs.length,
-    },
+    ...(hubFeaturesEnabled
+      ? [
+          {
+            id: 'communities' as const,
+            label: 'Communities',
+            icon: <Globe className="w-4 h-4 shrink-0" />,
+            badge: webringHubs.length,
+          },
+        ]
+      : []),
     {
       id: 'memory',
       label: 'Memory & Notes',
@@ -4618,12 +4639,13 @@ export const App: React.FC = () => {
                   badge: allFriends.length,
                   alert: friendNotices.length ? `${friendNotices.length} added you` : undefined,
                 })}
-                {renderNavButton({
-                  id: 'communities',
-                  label: 'Communities',
-                  icon: <Globe className="w-4 h-4 shrink-0" />,
-                  badge: webringHubs.length,
-                })}
+                {hubFeaturesEnabled &&
+                  renderNavButton({
+                    id: 'communities',
+                    label: 'Communities',
+                    icon: <Globe className="w-4 h-4 shrink-0" />,
+                    badge: webringHubs.length,
+                  })}
               </div>
 
               <div className="pt-2 border-t border-slate-800/80 space-y-0.5">
@@ -5431,7 +5453,7 @@ export const App: React.FC = () => {
                   </button>
                 </div>
               </form>
-              {window.studioApi?.listPairedMobileDevices && (
+              {hubFeaturesEnabled && window.studioApi?.listPairedMobileDevices && (
                 <MobileCompanionPanel
                   activePersonaId={activePersonaId}
                   knownHubUrls={webringHubs.map((h) => h.url)}
@@ -9362,6 +9384,7 @@ export const App: React.FC = () => {
                   </form>
 
                   {/* Panel 3: Via Community Relay (Zero-Trust One-Click Static Hosting) */}
+                  {hubFeaturesEnabled && (
                   <form
                     onSubmit={handlePublishRelay}
                     className={`bg-slate-900 rounded-2xl p-6 space-y-4 transition border ${
@@ -9584,6 +9607,7 @@ export const App: React.FC = () => {
                       </button>
                     </div>
                   </form>
+                  )}
                 </div>
               )}
 
@@ -10708,15 +10732,43 @@ export const App: React.FC = () => {
 
           {/* TAB: SETTINGS -> STUDIO THEMES */}
           {activeTab === 'studio-themes' && (
-            <StudioThemesView
-              selection={studioThemeSelection}
-              activeTheme={activeStudioTheme}
-              customThemes={customStudioThemes}
-              onSelectTheme={handleSelectStudioTheme}
-              onLivePreviewTheme={setLiveStudioThemeOverride}
-              onSaveCustomTheme={handleSaveCustomStudioTheme}
-              onDeleteCustomTheme={handleDeleteCustomStudioTheme}
-            />
+            <div className="space-y-6">
+              <section
+                aria-labelledby="hub-features-toggle-heading"
+                className="max-w-5xl mx-auto p-5 rounded-2xl bg-slate-900/90 border border-slate-800 flex flex-wrap items-center justify-between gap-4"
+              >
+                <div className="space-y-1 max-w-2xl">
+                  <h2 id="hub-features-toggle-heading" className="text-base font-bold text-slate-100 flex items-center gap-2">
+                    <Globe className="w-4 h-4 text-emerald-400" />
+                    Webring Hub Features (Optional — This Persona)
+                  </h2>
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    Webring Studio works 100% standalone with GitHub Pages or your own web host. Turn this on if you have
+                    access to a <strong>Webring Hub</strong> to unlock <strong>Communities</strong>,{' '}
+                    <strong>Community Relay hosting</strong>, and the <strong>Mobile Companion PWA</strong>. Connecting a Hub
+                    also unlocks these automatically.
+                  </p>
+                </div>
+                <label className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-semibold text-slate-100 cursor-pointer select-none shrink-0">
+                  <input
+                    type="checkbox"
+                    checked={hubFeaturesEnabled}
+                    onChange={(e) => void handleToggleHubFeatures(e.target.checked)}
+                    className="accent-emerald-500 w-4 h-4"
+                  />
+                  <span>{hubFeaturesEnabled ? 'Hub Features Enabled' : 'Enable Hub Features'}</span>
+                </label>
+              </section>
+              <StudioThemesView
+                selection={studioThemeSelection}
+                activeTheme={activeStudioTheme}
+                customThemes={customStudioThemes}
+                onSelectTheme={handleSelectStudioTheme}
+                onLivePreviewTheme={setLiveStudioThemeOverride}
+                onSaveCustomTheme={handleSaveCustomStudioTheme}
+                onDeleteCustomTheme={handleDeleteCustomStudioTheme}
+              />
+            </div>
           )}
 
           {/* TAB 12: SETTINGS -> ADVANCED */}

@@ -2173,6 +2173,7 @@ function registerIpcHandlers() {
           publishSettings: {
             ...current.publishSettings,
             deployMethod: 'relay',
+            hubFeaturesEnabled: true,
             relayUrl,
             relayHandle: result.handle || handle,
             ...(inviteCode ? { relayInviteCode: inviteCode } : {}),

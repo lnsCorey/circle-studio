@@ -117,6 +117,7 @@ export async function getSetupStatus(
   const profile = ctx.db.getProfile();
   const settings = profile.publishSettings;
   const setupState = ctx.db.getSetupState();
+  const hubFeaturesEnabled = Boolean(settings.hubFeaturesEnabled);
   const deployMethod: 'relay' | 'github' | 'remote' | 'local' =
     settings.deployMethod === 'relay' ||
     settings.deployMethod === 'github' ||
@@ -127,7 +128,9 @@ export async function getSetupStatus(
         ? 'github'
         : settings.host?.trim()
           ? 'remote'
-          : 'relay';
+          : settings.relayUrl?.trim() || hubFeaturesEnabled
+            ? 'relay'
+            : 'github';
   const steps: SetupStep[] = [];
   const add = (id: SetupStepId, state: SetupStepState, detail: string, titleOverride?: string) =>
     steps.push({ id, title: titleOverride || STEP_TITLES[id], state, detail });
@@ -272,6 +275,7 @@ export async function getSetupStatus(
     complete: !next,
     dismissed: Boolean(setupState.dismissedAt),
     deployMethod,
+    hubFeaturesEnabled,
     ...(githubLogin ? { githubLogin } : {}),
     ...(settings.githubOwner ? { githubOwner: settings.githubOwner } : {}),
     ...(settings.githubRepo ? { githubRepo: settings.githubRepo } : {}),
