@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Copy,
   Download,
+  Eye,
   KeyRound,
   Lock,
   Plus,
@@ -13,6 +14,7 @@ import {
   Upload,
   UserCheck,
   Users,
+  X,
 } from 'lucide-react';
 import type {
   GuardianCoSignature,
@@ -164,6 +166,48 @@ export const IdentityRecoveryTab: React.FC<IdentityRecoveryTabProps> = ({
   // Co-sign a friend's recovery request (guardian side)
   const [friendRequestJson, setFriendRequestJson] = useState('');
   const [producedCoSig, setProducedCoSig] = useState<GuardianCoSignature | null>(null);
+  const [showPolicyJsonModal, setShowPolicyJsonModal] = useState(false);
+  const [policyCopied, setPolicyCopied] = useState(false);
+
+  const copyTextReliable = async (text: string, successText: string): Promise<boolean> => {
+    try {
+      const studioApi = (window as unknown as { studioApi?: { copyText?: (t: string) => Promise<unknown> } }).studioApi;
+      if (studioApi?.copyText) {
+        await studioApi.copyText(text);
+        onNotice({ kind: 'ok', text: successText });
+        return true;
+      }
+    } catch {
+      // fall through to browser clipboard
+    }
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        onNotice({ kind: 'ok', text: successText });
+        return true;
+      }
+    } catch {
+      // fall through to execCommand
+    }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      if (ok) {
+        onNotice({ kind: 'ok', text: successText });
+        return true;
+      }
+    } catch {
+      // ignore
+    }
+    onNotice({ kind: 'error', text: 'Could not access clipboard automatically — click View JSON to copy manually.' });
+    return false;
+  };
 
   const loadSocialRecoveryState = async () => {
     if (!api.getSocialRecoveryState) return;
@@ -698,8 +742,10 @@ export const IdentityRecoveryTab: React.FC<IdentityRecoveryTabProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      void navigator.clipboard.writeText(generatedPhrase.phrase);
-                      onNotice({ kind: 'ok', text: 'Copied recovery phrase to clipboard. Clear clipboard after saving offline!' });
+                      void copyTextReliable(
+                        generatedPhrase.phrase,
+                        'Copied recovery phrase to clipboard. Clear clipboard after saving offline!'
+                      );
                     }}
                     className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-100 inline-flex items-center gap-1"
                   >
@@ -794,13 +840,26 @@ export const IdentityRecoveryTab: React.FC<IdentityRecoveryTabProps> = ({
                 </span>
                 <button
                   type="button"
-                  onClick={() => {
-                    void navigator.clipboard.writeText(JSON.stringify(recoveryPolicy, null, 2));
-                    onNotice({ kind: 'ok', text: 'Copied signed SocialRecoveryPolicy JSON to clipboard.' });
+                  onClick={async () => {
+                    const ok = await copyTextReliable(
+                      JSON.stringify(recoveryPolicy, null, 2),
+                      'Copied signed SocialRecoveryPolicy JSON to clipboard.'
+                    );
+                    if (ok) {
+                      setPolicyCopied(true);
+                      setTimeout(() => setPolicyCopied(false), 2000);
+                    }
                   }}
                   className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200 inline-flex items-center gap-1"
                 >
-                  <Copy className="w-3 h-3" /> Copy Policy JSON
+                  <Copy className="w-3 h-3" /> {policyCopied ? 'Copied ✓' : 'Copy Policy JSON'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowPolicyJsonModal(true)}
+                  className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200 inline-flex items-center gap-1"
+                >
+                  <Eye className="w-3 h-3" /> View JSON
                 </button>
                 <button
                   type="button"
@@ -980,8 +1039,10 @@ export const IdentityRecoveryTab: React.FC<IdentityRecoveryTabProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      void navigator.clipboard.writeText(JSON.stringify(generatedRequest, null, 2));
-                      onNotice({ kind: 'ok', text: 'Copied SocialRecoveryRequest JSON to clipboard.' });
+                      void copyTextReliable(
+                        JSON.stringify(generatedRequest, null, 2),
+                        'Copied SocialRecoveryRequest JSON to clipboard.'
+                      );
                     }}
                     className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200 inline-flex items-center gap-1"
                   >
@@ -1101,8 +1162,10 @@ export const IdentityRecoveryTab: React.FC<IdentityRecoveryTabProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      void navigator.clipboard.writeText(JSON.stringify(producedCoSig, null, 2));
-                      onNotice({ kind: 'ok', text: 'Copied GuardianCoSignature JSON to clipboard.' });
+                      void copyTextReliable(
+                        JSON.stringify(producedCoSig, null, 2),
+                        'Copied GuardianCoSignature JSON to clipboard.'
+                      );
                     }}
                     className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-100 inline-flex items-center gap-1"
                   >
@@ -1117,6 +1180,56 @@ export const IdentityRecoveryTab: React.FC<IdentityRecoveryTabProps> = ({
           </div>
         </div>
       </section>
+
+      {showPolicyJsonModal && recoveryPolicy && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="policy-json-modal-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowPolicyJsonModal(false);
+          }}
+        >
+          <div className="w-full max-w-2xl max-h-[85vh] bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-800">
+              <h3 id="policy-json-modal-title" className="text-sm font-bold text-white flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                Signed SocialRecoveryPolicy JSON
+              </h3>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const ok = await copyTextReliable(
+                      JSON.stringify(recoveryPolicy, null, 2),
+                      'Copied signed SocialRecoveryPolicy JSON to clipboard.'
+                    );
+                    if (ok) {
+                      setPolicyCopied(true);
+                      setTimeout(() => setPolicyCopied(false), 2000);
+                    }
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white inline-flex items-center gap-1"
+                >
+                  <Copy className="w-3.5 h-3.5" /> {policyCopied ? 'Copied ✓' : 'Copy'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowPolicyJsonModal(false)}
+                  aria-label="Close"
+                  className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+            <pre className="p-4 text-xs font-mono text-emerald-100 bg-slate-950 overflow-auto select-all leading-relaxed">
+              {JSON.stringify(recoveryPolicy, null, 2)}
+            </pre>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
