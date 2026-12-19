@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { copyToClipboard } from './clipboard';
 import {
   AlbumDisplay,
   albumDisplay,
@@ -3299,7 +3300,7 @@ export const App: React.FC = () => {
     try {
       const link = await window.studioApi.createFriendNotice(friend.siteUrl);
       setFriendNoticeLinks((prev) => ({ ...prev, [friend.siteUrl]: link }));
-      await navigator.clipboard.writeText(link);
+      await copyToClipboard(link);
       notify(
         `Link copied. Send it to ${friend.displayName} by email or message; when they open it, Studio checks it was signed by your site.`
       );
@@ -6314,7 +6315,7 @@ export const App: React.FC = () => {
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      navigator.clipboard.writeText(
+                                      void copyToClipboard(
                                         `webring://ring-request?token=${encodeURIComponent(ring.requestToken!)}`
                                       );
                                       notify('Copied request link.');
@@ -6499,7 +6500,7 @@ export const App: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => {
-                            navigator.clipboard.writeText(ring.directoryUrl);
+                            void copyToClipboard(ring.directoryUrl);
                             notify('Copied the ring page link. Anyone can visit it, and Studio users can join from it.');
                           }}
                           className="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold flex items-center gap-1"
@@ -6509,7 +6510,7 @@ export const App: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => {
-                            navigator.clipboard.writeText(ring.hubUrl);
+                            void copyToClipboard(ring.hubUrl);
                             notify('Copied the ring file address (the signed member list members sync).');
                           }}
                           className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center gap-1"
@@ -10296,7 +10297,7 @@ export const App: React.FC = () => {
                           null,
                           2
                         );
-                        navigator.clipboard.writeText(snippet);
+                        void copyToClipboard(snippet);
                         notify('Copied STDIO mcpServers JSON configuration to clipboard!');
                       }}
                       className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5"
@@ -11541,7 +11542,7 @@ git push -u origin main --force`}
                         <button
                           type="button"
                           onClick={() => {
-                            navigator.clipboard.writeText(
+                            void copyToClipboard(
                               `cd "path/to/exported-profile-site"\ngit init\ngit branch -M main\ngit add -A\ngit commit -m "Publish signed Webring Studio profile"\ngit remote add origin https://github.com/<your-github-username>/<your-github-username>.github.io.git\ngit push -u origin main --force`
                             );
                             notify('Copied GitHub Pages git commands to clipboard!');

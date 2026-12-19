@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { copyToClipboard } from './clipboard';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -1119,7 +1120,7 @@ export function SetupWizard(props: {
                       type="button"
                       className={secondaryButton}
                       onClick={() => {
-                        void navigator.clipboard.writeText(login.userCode);
+                        void copyToClipboard(login.userCode);
                         setCopied(true);
                       }}
                     >

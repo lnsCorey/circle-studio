@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { copyToClipboard } from './clipboard';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -170,40 +171,10 @@ export const IdentityRecoveryTab: React.FC<IdentityRecoveryTabProps> = ({
   const [policyCopied, setPolicyCopied] = useState(false);
 
   const copyTextReliable = async (text: string, successText: string): Promise<boolean> => {
-    try {
-      const studioApi = (window as unknown as { studioApi?: { copyText?: (t: string) => Promise<unknown> } }).studioApi;
-      if (studioApi?.copyText) {
-        await studioApi.copyText(text);
-        onNotice({ kind: 'ok', text: successText });
-        return true;
-      }
-    } catch {
-      // fall through to browser clipboard
-    }
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
-        onNotice({ kind: 'ok', text: successText });
-        return true;
-      }
-    } catch {
-      // fall through to execCommand
-    }
-    try {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.left = '-9999px';
-      document.body.appendChild(ta);
-      ta.select();
-      const ok = document.execCommand('copy');
-      document.body.removeChild(ta);
-      if (ok) {
-        onNotice({ kind: 'ok', text: successText });
-        return true;
-      }
-    } catch {
-      // ignore
+    const ok = await copyToClipboard(text);
+    if (ok) {
+      onNotice({ kind: 'ok', text: successText });
+      return true;
     }
     onNotice({ kind: 'error', text: 'Could not access clipboard automatically — click View JSON to copy manually.' });
     return false;

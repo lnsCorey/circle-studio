@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { copyToClipboard } from './clipboard';
 import { Check, ImagePlus, Link2, Pencil, Plus, Search, Sparkles, Trash2, X } from 'lucide-react';
 import {
   buildPostAbsolutePageUrl,
@@ -174,7 +175,8 @@ export function PostsLibraryView(props: PostsLibraryViewProps) {
   const copyPostShareUrl = (item: SharedItem) => {
     const info = shareUrlForPost(item);
     if (!info) return;
-    void navigator.clipboard?.writeText(info.url).then(() => {
+    void copyToClipboard(info.url).then((ok) => {
+      if (!ok) return;
       setCopiedPostId(item.id);
       setTimeout(() => setCopiedPostId((prev) => (prev === item.id ? null : prev)), 1800);
     });

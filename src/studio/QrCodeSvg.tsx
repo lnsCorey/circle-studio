@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { copyToClipboard } from './clipboard';
 
 /**
  * ISO/IEC 18004 QR Code parameters for Error Correction Level L (Versions 1..25).
@@ -306,7 +307,7 @@ export const WebringShareBlock: React.FC<{
   const [copiedKind, setCopiedKind] = useState<'uri' | 'md' | null>(null);
 
   const copyText = (text: string, kind: 'uri' | 'md', statusText: string) => {
-    void navigator.clipboard.writeText(text);
+    void copyToClipboard(text);
     setCopiedKind(kind);
     onStatus?.(statusText);
     setTimeout(() => setCopiedKind((prev) => (prev === kind ? null : prev)), 2000);
