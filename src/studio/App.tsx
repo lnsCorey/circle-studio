@@ -8356,7 +8356,7 @@ export const App: React.FC = () => {
                         { id: 'deploy', label: 'Put Changes Online' },
                         { id: 'schedule', label: 'Auto-Publish' },
                         { id: 'hubs', label: 'Communities', badge: webringHubs.length },
-                        { id: 'deploy-site', label: 'Hosting Setup' },
+                        { id: 'deploy-site', label: 'Publish & Host Setup' },
                         { id: 'comments', label: 'Comments & Threads' },
                       ]
                     : [
