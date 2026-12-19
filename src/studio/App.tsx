@@ -179,6 +179,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  ChevronUp,
   Code2,
   Compass,
   Copy,
@@ -214,6 +215,36 @@ import {
   Users,
   Send,
 } from 'lucide-react';
+
+type DeployMethodId = 'github' | 'remote' | 'relay';
+
+const DEFAULT_DEPLOY_METHOD_ORDER: DeployMethodId[] = ['github', 'remote', 'relay'];
+const DEPLOY_METHOD_ORDER_STORAGE_KEY = 'webring-studio:hosting-option-order';
+
+function loadDeployMethodOrder(): DeployMethodId[] {
+  try {
+    const raw = window.localStorage.getItem(DEPLOY_METHOD_ORDER_STORAGE_KEY);
+    if (!raw) return DEFAULT_DEPLOY_METHOD_ORDER;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return DEFAULT_DEPLOY_METHOD_ORDER;
+    const valid = parsed.filter(
+      (id): id is DeployMethodId => id === 'github' || id === 'remote' || id === 'relay'
+    );
+    const deduped = Array.from(new Set(valid));
+    for (const fallback of DEFAULT_DEPLOY_METHOD_ORDER) {
+      if (!deduped.includes(fallback)) deduped.push(fallback);
+    }
+    return deduped;
+  } catch {
+    return DEFAULT_DEPLOY_METHOD_ORDER;
+  }
+}
+
+function deployMethodDisplayName(method: DeployMethodId): string {
+  if (method === 'github') return 'Via GitHub Pages';
+  if (method === 'remote') return 'Via Web Host';
+  return 'Via Community Relay';
+}
 
 interface PublishSettingsState {
   exportPath: string;
@@ -3675,6 +3706,37 @@ export const App: React.FC = () => {
           : 'github';
 
   const hubFeaturesEnabled = Boolean(publishSettings.hubFeaturesEnabled);
+  const [deployMethodOrder, setDeployMethodOrder] = useState<DeployMethodId[]>(loadDeployMethodOrder);
+
+  const visibleDeployMethods: DeployMethodId[] = [
+    activeDeployMethod,
+    ...deployMethodOrder.filter(
+      (m) => m !== activeDeployMethod && (m !== 'relay' || hubFeaturesEnabled)
+    ),
+  ];
+
+  const moveDeployMethod = (method: DeployMethodId, direction: 'up' | 'down') => {
+    if (method === activeDeployMethod) return;
+    const inactiveVisible = visibleDeployMethods.filter((m) => m !== activeDeployMethod);
+    const pos = inactiveVisible.indexOf(method);
+    if (pos === -1) return;
+    const targetPos = direction === 'up' ? pos - 1 : pos + 1;
+    if (targetPos < 0 || targetPos >= inactiveVisible.length) return;
+    const swapWith = inactiveVisible[targetPos];
+    setDeployMethodOrder((prev) => {
+      const next = [...prev];
+      const i = next.indexOf(method);
+      const j = next.indexOf(swapWith);
+      if (i === -1 || j === -1) return prev;
+      [next[i], next[j]] = [next[j], next[i]];
+      try {
+        window.localStorage.setItem(DEPLOY_METHOD_ORDER_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage quota / private mode errors
+      }
+      return next;
+    });
+  };
 
   const handleToggleHubFeatures = async (enabled: boolean) => {
     const next = { ...publishSettings, hubFeaturesEnabled: enabled };
@@ -8978,7 +9040,7 @@ export const App: React.FC = () => {
                       with conflicting <code className="text-slate-100">did:web</code> identities.
                     </span>
                     <span className="px-2.5 py-1 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-200 font-semibold shrink-0">
-                      Active: {activeDeployMethod === 'github' ? 'Via GitHub Pages' : 'Via Web Host'}
+                      Active (Pinned Top): {deployMethodDisplayName(activeDeployMethod)}
                     </span>
                   </div>
 
@@ -8989,10 +9051,8 @@ export const App: React.FC = () => {
                         <div>
                           <p className="font-semibold">
                             Switched from{' '}
-                            {publishSettings.lastDeployedTarget.method === 'github'
-                              ? 'Via GitHub Pages'
-                              : 'Via Web Host'}{' '}
-                            to {activeDeployMethod === 'github' ? 'Via GitHub Pages' : 'Via Web Host'}
+                            {deployMethodDisplayName(publishSettings.lastDeployedTarget.method)}{' '}
+                            to {deployMethodDisplayName(activeDeployMethod)}
                           </p>
                           <p className="text-amber-100/85 mt-0.5">
                             Background auto-publish is held until you complete your first manual deploy
@@ -9004,8 +9064,46 @@ export const App: React.FC = () => {
                       </div>
                     )}
 
-                  {/* Panel 1: Via GitHub Pages (Default) */}
+                  {visibleDeployMethods.map((method, idx) => {
+                    const isFirstInactive = idx === 1;
+                    const isLastInactive = idx === visibleDeployMethods.length - 1;
+                    const reorderControls =
+                      method === activeDeployMethod ? (
+                        <span
+                          className="text-[11px] px-2 py-1 rounded-lg bg-indigo-500/15 border border-indigo-500/30 text-indigo-200 font-medium"
+                          title="The enabled hosting option is always pinned at the top for quick access."
+                        >
+                          Pinned Top
+                        </span>
+                      ) : visibleDeployMethods.length > 2 ? (
+                        <div className="inline-flex items-center rounded-lg border border-slate-700 bg-slate-950 overflow-hidden">
+                          <button
+                            type="button"
+                            disabled={isFirstInactive}
+                            onClick={() => moveDeployMethod(method, 'up')}
+                            aria-label={`Move ${deployMethodDisplayName(method)} up`}
+                            title="Move up"
+                            className="p-1.5 text-slate-300 hover:bg-slate-800 hover:text-white disabled:opacity-30 disabled:pointer-events-none transition"
+                          >
+                            <ChevronUp className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isLastInactive}
+                            onClick={() => moveDeployMethod(method, 'down')}
+                            aria-label={`Move ${deployMethodDisplayName(method)} down`}
+                            title="Move down"
+                            className="p-1.5 text-slate-300 hover:bg-slate-800 hover:text-white border-l border-slate-800 disabled:opacity-30 disabled:pointer-events-none transition"
+                          >
+                            <ChevronDown className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ) : null;
+
+                    if (method === 'github') {
+                      return (
                   <form
+                    key="github"
                     onSubmit={handlePublishGithub}
                     className={`bg-slate-900 rounded-2xl p-6 space-y-4 transition border ${
                       activeDeployMethod === 'github'
@@ -9035,6 +9133,7 @@ export const App: React.FC = () => {
                         </p>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
+                        {reorderControls}
                         {(publishSettings.githubOwner || publishSettings.githubRepo) && (
                           <span className="text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-medium flex items-center gap-1.5">
                             <CheckCircle2 className="w-3.5 h-3.5" />
@@ -9194,9 +9293,13 @@ export const App: React.FC = () => {
                       )}
                     </div>
                   </form>
+                      );
+                    }
 
-                  {/* Panel 2: Via Web Host (SFTP / FTP) */}
+                    if (method === 'remote') {
+                      return (
                   <form
+                    key="remote"
                     onSubmit={handlePublishRemote}
                     className={`bg-slate-900 rounded-2xl p-6 space-y-4 transition border ${
                       activeDeployMethod === 'remote'
@@ -9216,6 +9319,7 @@ export const App: React.FC = () => {
                         </p>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
+                        {reorderControls}
                         {(publishSettings.host || publishSettings.username || publishSettings.password) && (
                           <span className="text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-medium flex items-center gap-1.5">
                             <CheckCircle2 className="w-3.5 h-3.5" />
@@ -9383,10 +9487,12 @@ export const App: React.FC = () => {
                       )}
                     </div>
                   </form>
+                      );
+                    }
 
-                  {/* Panel 3: Via Community Relay (Zero-Trust One-Click Static Hosting) */}
-                  {hubFeaturesEnabled && (
+                    return (
                   <form
+                    key="relay"
                     onSubmit={handlePublishRelay}
                     className={`bg-slate-900 rounded-2xl p-6 space-y-4 transition border ${
                       activeDeployMethod === 'relay'
@@ -9410,22 +9516,25 @@ export const App: React.FC = () => {
                           can migrate to GitHub Pages or your own host anytime.
                         </p>
                       </div>
-                      <label
-                        className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer select-none transition ${
-                          activeDeployMethod === 'relay'
-                            ? 'bg-indigo-600/20 border-indigo-400 text-indigo-200'
-                            : 'bg-slate-950 border-slate-700 text-slate-300 hover:border-slate-500'
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="deploy-site-method"
-                          checked={activeDeployMethod === 'relay'}
-                          onChange={() => void handleSelectDeployMethod('relay')}
-                          className="accent-indigo-500"
-                        />
-                        Enable
-                      </label>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {reorderControls}
+                        <label
+                          className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer select-none transition ${
+                            activeDeployMethod === 'relay'
+                              ? 'bg-indigo-600/20 border-indigo-400 text-indigo-200'
+                              : 'bg-slate-950 border-slate-700 text-slate-300 hover:border-slate-500'
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="deploy-site-method"
+                            checked={activeDeployMethod === 'relay'}
+                            onChange={() => void handleSelectDeployMethod('relay')}
+                            className="accent-indigo-500"
+                          />
+                          Enable
+                        </label>
+                      </div>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -9608,7 +9717,8 @@ export const App: React.FC = () => {
                       </button>
                     </div>
                   </form>
-                  )}
+                    );
+                  })}
                 </div>
               )}
 
