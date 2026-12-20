@@ -172,7 +172,7 @@ export const StudioThemesView: React.FC<StudioThemesViewProps> = ({
               Available Studio Themes
             </h2>
             <p className="text-xs text-slate-400">
-              Choose Webring Dark, Webring Light, System (Auto), or any custom theme you&apos;ve saved.
+              Choose Dark, Light, System (Auto), or any custom theme you&apos;ve saved.
             </p>
           </div>
           <span className="text-xs text-slate-400">
@@ -181,7 +181,7 @@ export const StudioThemesView: React.FC<StudioThemesViewProps> = ({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {/* Built-in Webring Dark & Webring Light */}
+          {/* Built-in Dark & Light */}
           {BUILT_IN_STUDIO_THEMES.map((t) => {
             const isActive = selection === t.id;
             return (
@@ -239,7 +239,7 @@ export const StudioThemesView: React.FC<StudioThemesViewProps> = ({
               {selection === 'system' && <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />}
             </div>
             <p className="text-xs text-slate-400 leading-relaxed">
-              Automatically switches between Webring Light and Webring Dark to match your operating system.
+              Automatically switches between Light and Dark to match your operating system.
             </p>
             <div className="flex items-center gap-2 text-[11px] text-slate-400">
               <span>Follows OS appearance</span>
@@ -320,7 +320,7 @@ export const StudioThemesView: React.FC<StudioThemesViewProps> = ({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-700"
             >
               <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Reset to Webring Dark</span>
+              <span>Reset to Dark</span>
             </button>
             <button
               type="button"
@@ -328,7 +328,7 @@ export const StudioThemesView: React.FC<StudioThemesViewProps> = ({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-700"
             >
               <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Reset to Webring Light</span>
+              <span>Reset to Light</span>
             </button>
           </div>
         </div>

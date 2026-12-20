@@ -43,13 +43,13 @@ export const STUDIO_THEME_DRAFT_KEY = 'webring-studio-theme-draft';
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 
 /**
- * Built-in Webring Dark theme — anchored on the new Webring logo palette:
+ * Built-in Dark theme — anchored on the Circle Studio logo palette:
  * Deep Navy (#000033), Corona Cyan (#66ffff), Braid Blue (#000099),
  * Braid Green (#009900), Braid Yellow (#ffcc33), Braid Red (#990000).
  */
 export const WEBRING_DARK_THEME: StudioThemeDefinition = {
   id: 'webring-dark',
-  name: 'Webring Dark',
+  name: 'Dark',
   description: 'Deep logo navy (#000033) with Corona Cyan (#66ffff) highlights and braid brand accents.',
   builtIn: true,
   baseMode: 'dark',
@@ -75,12 +75,12 @@ export const WEBRING_DARK_THEME: StudioThemeDefinition = {
 };
 
 /**
- * Built-in Webring Light theme — crisp cool navy-tinted paper with exact logo Deep Navy (#000033)
+ * Built-in Light theme — crisp cool navy-tinted paper with exact logo Deep Navy (#000033)
  * ink, Braid Blue (#000099) primary actions, and WCAG AA/AAA braid semantic accents.
  */
 export const WEBRING_LIGHT_THEME: StudioThemeDefinition = {
   id: 'webring-light',
-  name: 'Webring Light',
+  name: 'Light',
   description: 'Crisp navy-tinted paper with #000033 ink, Braid Blue (#000099) accents, and high-contrast braid states.',
   builtIn: true,
   baseMode: 'light',

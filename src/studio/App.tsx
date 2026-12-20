@@ -5000,7 +5000,7 @@ export const App: React.FC = () => {
               type="button"
               onClick={cycleAppTheme}
               className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 flex items-center gap-1.5 border border-slate-700 transition"
-              title={`Theme: ${studioThemeSelection === 'system' ? 'System' : activeStudioTheme.name} (click to cycle Webring Dark / Webring Light / System)`}
+              title={`Theme: ${studioThemeSelection === 'system' ? 'System' : activeStudioTheme.name} (click to cycle Dark / Light / System)`}
               aria-label={`Color theme: ${studioThemeSelection === 'system' ? 'System' : activeStudioTheme.name}. Click to switch.`}
             >
               {studioThemeSelection === 'system' ? (
