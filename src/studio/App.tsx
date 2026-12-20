@@ -12290,8 +12290,6 @@ git push -u origin main --force`}
                       <p className="text-xs text-slate-400 mt-1">
                         Circle Studio connects you directly to <strong>Friends</strong> whose static sites
                         you follow, and lets you organize closer connections into <strong>Your Circle</strong>.
-                        Traditional <strong>← Prev / Random / Next →</strong> webrings are now an optional
-                        feature provided by <strong>Webring Hubs</strong> for public-facing sites that opt in.
                       </p>
                     </div>
 
