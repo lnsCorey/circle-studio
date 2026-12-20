@@ -1,4 +1,4 @@
-# Mac App Store (MAS) packaging configuration for Webring Studio.
+# Mac App Store (MAS) packaging configuration for Circle Studio.
 # Usage (on macOS with Apple Distribution + Mac Installer Distribution certs installed):
 #   npm run dist:mas      -> signed universal .pkg for App Store Connect / Transporter
 #   npm run dist:mas-dev  -> locally runnable sandboxed mas-dev build for QA

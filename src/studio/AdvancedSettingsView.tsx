@@ -162,7 +162,7 @@ export const AdvancedSettingsView: React.FC<AdvancedSettingsViewProps> = ({
               Automatic Export &amp; Publishing
             </h3>
             <p className="text-xs text-slate-400 max-w-2xl">
-              When enabled, Webring Studio automatically exports your static site, publishes it to your
+              When enabled, Circle Studio automatically exports your static site, publishes it to your
               chosen destination, and sends signed webhook pings to your connected Webring Hubs after
               the actions you choose below.
             </p>

@@ -12,7 +12,7 @@ import {
   WEBRING_LIGHT_THEME,
 } from '../src/studio/studioThemes';
 
-describe('Webring Studio Brand Themes & Custom Studio Theme Engine', () => {
+describe('Circle Studio Brand Themes & Custom Studio Theme Engine', () => {
   it('anchors Webring Dark and Webring Light on the Webring logo brand palette with WCAG AA+ contrast', () => {
     expect(BUILT_IN_STUDIO_THEMES.map((t) => t.id)).toEqual(['webring-dark', 'webring-light']);
 

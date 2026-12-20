@@ -43,7 +43,7 @@ const MIME_TYPES: Record<string, string> = {
  * Generates a local test export of the active persona's static website and serves it
  * over a loopback-only HTTP server (127.0.0.1) so the user can preview the exact
  * exported files (`index.html`, `/api/*.json`, `/.well-known/did.json`, `/media/*`)
- * in their browser or inside Webring Studio before publishing.
+ * in their browser or inside Circle Studio before publishing.
  */
 const LIVE_PREVIEW_PATH = '/__studio-live-preview';
 

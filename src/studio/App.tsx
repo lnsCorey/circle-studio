@@ -2852,7 +2852,7 @@ export const App: React.FC = () => {
         .map((s) => (s.network === 'activitypub' ? '🐘 Fediverse' : '🦋 Bluesky'))
         .join(' and ');
       deleteRemote = window.confirm(
-        `This post was also shared to ${networks}.\n\nClick OK to also delete the remote copy on ${networks}, or Cancel to delete it only from Webring Studio.`
+        `This post was also shared to ${networks}.\n\nClick OK to also delete the remote copy on ${networks}, or Cancel to delete it only from Circle Studio.`
       );
     }
 
@@ -4513,13 +4513,13 @@ export const App: React.FC = () => {
                 }
               }}
               className="shrink-0 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/70 hover:opacity-90 transition cursor-pointer"
-              title="Visit Webring Studio website (studio.lines2code.com)"
-              aria-label="Open Webring Studio website"
+              title="Visit Circle Studio website (studio.lines2code.com)"
+              aria-label="Open Circle Studio website"
             >
-              <img src="./logo-mark.png" alt="Webring Studio" className="w-16 h-16 shrink-0" />
+              <img src="./logo-mark.png" alt="Circle Studio" className="w-16 h-16 shrink-0" />
             </button>
             <div className="min-w-0">
-              <h1 className="font-extrabold text-sm tracking-tight leading-tight">Webring Studio</h1>
+              <h1 className="font-extrabold text-sm tracking-tight leading-tight">Circle Studio</h1>
               <p className="text-[10px] text-slate-400 truncate">Local SQLite • Static JSON v{WEBRING_SCHEMA_VERSION}</p>
               <button
                 type="button"
@@ -4532,7 +4532,7 @@ export const App: React.FC = () => {
                   }
                 }}
                 className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-indigo-300/90 hover:text-indigo-200 hover:underline transition"
-                title="Open Webring Studio GitHub Issues in your browser"
+                title="Open Circle Studio GitHub Issues in your browser"
               >
                 <span>Report an Issue</span>
                 <ExternalLink className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
@@ -5086,7 +5086,7 @@ export const App: React.FC = () => {
               <div className="min-w-0">
                 <strong className="text-cyan-200 font-bold">Sandbox Test DB Active</strong>{' '}
                 <span className="text-slate-300">
-                  — Isolated temporary database; your real Webring Studio data is untouched.
+                  — Isolated temporary database; your real Circle Studio data is untouched.
                 </span>
                 {sandboxInfo.sandboxDir && (
                   <code className="ml-2 text-[11px] text-cyan-300/90 break-all">{sandboxInfo.sandboxDir}</code>
@@ -5371,7 +5371,7 @@ export const App: React.FC = () => {
                       <span>Is Agent (AI-managed persona)</span>
                     </span>
                     <span className="block text-xs text-slate-400">
-                      Displays an Agent icon on this persona in Webring Studio and publishes an accessible &ldquo;Agent&rdquo; indicator badge on your social profile so readers know content is agent-generated.
+                      Displays an Agent icon on this persona in Circle Studio and publishes an accessible &ldquo;Agent&rdquo; indicator badge on your social profile so readers know content is agent-generated.
                     </span>
                   </label>
                 </div>
@@ -7182,7 +7182,7 @@ export const App: React.FC = () => {
                           <div className="pt-2 border-t border-slate-800/70">
                             <WebringShareBlock
                               uri={friendNoticeLinks[friend.siteUrl]}
-                              markdownLabel={`Added you on Webring Studio (${bundle.profile.displayName})`}
+                              markdownLabel={`Added you on Circle Studio (${bundle.profile.displayName})`}
                               onStatus={notify}
                             />
                           </div>
@@ -8343,7 +8343,7 @@ export const App: React.FC = () => {
                   <h2 className="text-2xl font-bold">Standardized JSON Schema Output</h2>
                   <p className="text-sm text-slate-400 mt-1">
                     Inspect the live signed JSON documents that power your profile site and allow
-                    other Webring Studio clients and ATProto bridges to index your content.
+                    other Circle Studio clients and ATProto bridges to index your content.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -10433,8 +10433,8 @@ export const App: React.FC = () => {
                     </button>
                   </div>
                   <p className="text-xs text-slate-400">
-                    Spawns the headless Webring Studio MCP server over <code>stdin/stdout</code>.
-                    Works even when the Webring Studio desktop window is closed!
+                    Spawns the headless Circle Studio MCP server over <code>stdin/stdout</code>.
+                    Works even when the Circle Studio desktop window is closed!
                   </p>
                   <pre tabIndex={0} role="region" aria-label="MCP stdio configuration JSON" className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 text-[11px] font-mono text-emerald-300 overflow-x-auto">
                     {JSON.stringify(
@@ -10589,7 +10589,7 @@ export const App: React.FC = () => {
                           'webring_create_post',
                           {
                             commentary:
-                              'Automated Wall Update published via the Webring Studio MCP Server! 🤖✨',
+                              'Automated Wall Update published via the Circle Studio MCP Server! 🤖✨',
                             tags: ['mcp', 'automation', 'indieweb'],
                           }
                         );
@@ -10773,7 +10773,7 @@ export const App: React.FC = () => {
                         Daily Ring Sync & Commenting
                       </span>
                       <p className="text-slate-200 italic">
-                        "Crawl all my friends in Webring Studio, summarize any new wall posts or
+                        "Crawl all my friends in Circle Studio, summarize any new wall posts or
                         photos in my Neighborhood Feed, and post a friendly comment on the most
                         interesting one."
                       </p>
@@ -10793,7 +10793,7 @@ export const App: React.FC = () => {
                         OPSEC & Privacy Audit
                       </span>
                       <p className="text-slate-200 italic">
-                        "Run the opsec-privacy-audit prompt on my Webring Studio personas and verify
+                        "Run the opsec-privacy-audit prompt on my Circle Studio personas and verify
                         that all my friends are set to private crawler-only visibility."
                       </p>
                     </div>
@@ -10871,7 +10871,7 @@ export const App: React.FC = () => {
                     Webring Hub Features (Optional — This Persona)
                   </h2>
                   <p className="text-xs text-slate-400 leading-relaxed">
-                    Webring Studio works 100% standalone with GitHub Pages or your own web host. Turn this on if you have
+                    Circle Studio works 100% standalone with GitHub Pages or your own web host. Turn this on if you have
                     access to a <strong>Webring Hub</strong> to unlock <strong>Communities</strong>,{' '}
                     <strong>Community Relay hosting</strong>, and the <strong>Mobile Companion PWA</strong>. Connecting a Hub
                     also unlocks these automatically.
@@ -10911,7 +10911,7 @@ export const App: React.FC = () => {
                     Startup View
                   </h2>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    Choose which view opens when Webring Studio launches. By default, Studio remembers the last view you used (starting on Dashboard the first time).
+                    Choose which view opens when Circle Studio launches. By default, Studio remembers the last view you used (starting on Dashboard the first time).
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
@@ -10940,7 +10940,7 @@ export const App: React.FC = () => {
                     Developer Tools
                   </h2>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    Test Webring Studio with a completely empty, isolated database in a separate window without touching your real personas, SQLite files, or settings.
+                    Test Circle Studio with a completely empty, isolated database in a separate window without touching your real personas, SQLite files, or settings.
                   </p>
                 </div>
 
@@ -11095,7 +11095,7 @@ export const App: React.FC = () => {
                 <div>
                   <h2 className="text-2xl font-bold flex items-center gap-2.5">
                     <BookOpen className="w-6 h-6 text-indigo-400" />
-                    Webring Studio — Help, Features & Step-by-Step Guide
+                    Circle Studio — Help, Features & Step-by-Step Guide
                   </h2>
                   <p className="text-sm text-slate-400 mt-1">
                     Complete documentation for compartmentalized personas, wall posts & threaded
@@ -11225,10 +11225,10 @@ export const App: React.FC = () => {
                 <div className="space-y-6">
                   <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
                     <h3 className="text-lg font-bold text-white">
-                      How Webring Studio Works (Zero-Backend Architecture)
+                      How Circle Studio Works (Zero-Backend Architecture)
                     </h3>
                     <p className="text-sm text-slate-300 leading-relaxed">
-                      Unlike centralized social networks, Webring Studio stores your data locally in a{' '}
+                      Unlike centralized social networks, Circle Studio stores your data locally in a{' '}
                       <strong>SQLite database</strong> on your computer and compiles a{' '}
                       <strong>100% static website</strong> (HTML + cryptographically signed JSON
                       files). You can host those files anywhere for free—no database server, PHP, or
@@ -11374,7 +11374,7 @@ export const App: React.FC = () => {
                         <h4 className="font-bold text-sm">Test Export on Localhost Before Live</h4>
                         <p className="text-xs text-slate-400 leading-relaxed">
                           In <strong>Site Design</strong> or <strong>Publish & SFTP</strong>,
-                          click <strong>Run Local Test Export & Preview</strong>. Webring Studio writes
+                          click <strong>Run Local Test Export & Preview</strong>. Circle Studio writes
                           your complete static bundle to a local sandbox folder, runs pre-flight
                           verification checks, and serves it over a real local HTTP server (
                           <code>http://127.0.0.1:&lt;port&gt;</code>).
@@ -11403,7 +11403,7 @@ export const App: React.FC = () => {
                           Accent, font and the other options still apply. Interactive extras (on by
                           default) add a photo lightbox, a larger post view with shareable links,
                           sortable tables, and a short note before Like, Share and other actions open
-                          Webring Studio (the browser's own "Open …?" prompt can't be changed).
+                          Circle Studio (the browser's own "Open …?" prompt can't be changed).
                         </p>
                         <button
                           onClick={() => setActiveTab('preview')}
@@ -11480,7 +11480,7 @@ export const App: React.FC = () => {
                   {/* Generated Directory Structure Card */}
                   <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-3">
                     <h3 className="font-bold text-base">
-                      What Files Does Webring Studio Generate?
+                      What Files Does Circle Studio Generate?
                     </h3>
                     <p className="text-xs text-slate-400">
                       Every export creates a self-contained folder with the following structure:
@@ -11638,7 +11638,7 @@ export const App: React.FC = () => {
                       <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-200">
                         <strong>Built-in GitHub Pages Fix (<code>.nojekyll</code>):</strong> By
                         default, GitHub Pages runs Jekyll, which ignores folders starting with a dot
-                        like <code>.well-known/</code>. Webring Studio automatically writes an empty{' '}
+                        like <code>.well-known/</code>. Circle Studio automatically writes an empty{' '}
                         <code>.nojekyll</code> file in your export folder so GitHub Pages serves{' '}
                         <code>/.well-known/did.json</code> without any 404 errors!
                       </div>
@@ -11662,7 +11662,7 @@ export const App: React.FC = () => {
 git init
 git branch -M main
 git add -A
-git commit -m "Publish signed Webring Studio profile"
+git commit -m "Publish signed Circle Studio profile"
 git remote add origin https://github.com/<your-github-username>/<your-github-username>.github.io.git
 git push -u origin main --force`}
                         </pre>
@@ -11670,7 +11670,7 @@ git push -u origin main --force`}
                           type="button"
                           onClick={() => {
                             void copyToClipboard(
-                              `cd "path/to/exported-profile-site"\ngit init\ngit branch -M main\ngit add -A\ngit commit -m "Publish signed Webring Studio profile"\ngit remote add origin https://github.com/<your-github-username>/<your-github-username>.github.io.git\ngit push -u origin main --force`
+                              `cd "path/to/exported-profile-site"\ngit init\ngit branch -M main\ngit add -A\ngit commit -m "Publish signed Circle Studio profile"\ngit remote add origin https://github.com/<your-github-username>/<your-github-username>.github.io.git\ngit push -u origin main --force`
                             );
                             notify('Copied GitHub Pages git commands to clipboard!');
                           }}
@@ -11731,7 +11731,7 @@ git push -u origin main --force`}
                         Deploying to a Web Host via SFTP or FTP (Step-by-Step)
                       </h3>
                       <p className="text-xs text-slate-400 mt-1">
-                        Webring Studio includes a built-in SFTP (SSH) and FTP client so you can publish
+                        Circle Studio includes a built-in SFTP (SSH) and FTP client so you can publish
                         directly to any shared web host (cPanel, DreamHost, NearlyFreeSpeech, Porkbun)
                         or Linux VPS without external FTP software.
                       </p>
@@ -11820,7 +11820,7 @@ git push -u origin main --force`}
                         Step 3: Click "Build & Upload to Remote Host"
                       </h4>
                       <p className="text-xs text-slate-300 leading-relaxed">
-                        When you click <strong>Build & Upload to Remote Host</strong>, Webring Studio:
+                        When you click <strong>Build & Upload to Remote Host</strong>, Circle Studio:
                       </p>
                       <ol className="text-xs text-slate-400 list-decimal list-inside space-y-1 pl-1">
                         <li>
@@ -11844,7 +11844,7 @@ git push -u origin main --force`}
                         Step 4 (Optional): Enable CORS for Browser-Based Webring Viewers
                       </h4>
                       <p className="text-xs text-slate-300 leading-relaxed">
-                        The Webring Studio desktop app crawls peers directly from Node.js (so it
+                        The Circle Studio desktop app crawls peers directly from Node.js (so it
                         never gets blocked by browser CORS rules). However, if you want browser-based
                         webring widgets on other websites to fetch your <code>/api/*.json</code>{' '}
                         files directly in the browser, you can add a <code>.htaccess</code> file (on
@@ -11896,7 +11896,7 @@ git push -u origin main --force`}
                           (formatted as <code>G-XXXXXXXXXX</code>).
                         </li>
                         <li>
-                          Toggle <strong>Enable GA4 Add-On</strong> in Webring Studio and paste your{' '}
+                          Toggle <strong>Enable GA4 Add-On</strong> in Circle Studio and paste your{' '}
                           <code>G-XXXXXXXXXX</code> ID.
                         </li>
                         <li>
@@ -11940,11 +11940,11 @@ git push -u origin main --force`}
                           Sign up at Google AdSense, add your profile domain, and copy your{' '}
                           <strong>Publisher ID</strong> (formatted as{' '}
                           <code>ca-pub-1234567890123456</code> or <code>pub-1234567890123456</code>;
-                          Webring Studio automatically normalizes both formats).
+                          Circle Studio automatically normalizes both formats).
                         </li>
                         <li>
                           Keep <strong>Generate <code>/ads.txt</code> in Site Root</strong> enabled.
-                          Whenever you export or upload via SFTP/FTP, Webring Studio writes a
+                          Whenever you export or upload via SFTP/FTP, Circle Studio writes a
                           standards-compliant IAB Authorized Digital Sellers file at{' '}
                           <code>https://example.com/ads.txt</code> containing:
                           <pre className="mt-1.5 p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-[11px] font-mono text-amber-300">
@@ -11997,7 +11997,7 @@ git push -u origin main --force`}
                         <strong className="text-slate-200">
                           🔒 Conditional Content-Security-Policy (CSP):
                         </strong>{' '}
-                        Webring Studio's static site generator enforces a strict{' '}
+                        Circle Studio's static site generator enforces a strict{' '}
                         <code>&lt;meta http-equiv="Content-Security-Policy"&gt;</code> header. It
                         automatically whitelists Google Analytics (<code>googletagmanager.com</code>)
                         or Google AdSense (<code>pagead2.googlesyndication.com</code>,{' '}
@@ -12020,10 +12020,10 @@ git push -u origin main --force`}
                         {mcpInfo?.prompts.length ?? 3} Guided Prompts
                       </span>
                       <h3 className="text-xl font-bold mt-2">
-                        Automating Webring Studio with an AI Agent (MCP Guide)
+                        Automating Circle Studio with an AI Agent (MCP Guide)
                       </h3>
                       <p className="text-xs text-slate-400 mt-1">
-                        Webring Studio includes a full Model Context Protocol (MCP) JSON-RPC 2.0
+                        Circle Studio includes a full Model Context Protocol (MCP) JSON-RPC 2.0
                         server so local AI agents (Google Antigravity, Claude Desktop, Cursor,
                         Windsurf, or custom scripts) can manage your personas, publish posts, crawl
                         friends, configure add-ons, and deploy your sites on your behalf. Use{' '}
@@ -12044,7 +12044,7 @@ git push -u origin main --force`}
                         <p className="text-xs text-slate-400 leading-relaxed">
                           Spawns <code>dist-electron/electron/mcp/cli.js --data-dir &lt;path&gt;</code>{' '}
                           over standard input/output. Ideal for Claude Desktop, Cursor, or scheduled
-                          background tasks—works even when the Webring Studio desktop window is closed.
+                          background tasks—works even when the Circle Studio desktop window is closed.
                         </p>
                         <p className="text-xs text-amber-300/90 leading-relaxed">
                           It can read, post and sync, but it <strong>can't publish</strong>: your
@@ -12059,7 +12059,7 @@ git push -u origin main --force`}
                         </span>
                         <h4 className="font-bold text-sm">Live Studio Window Sync</h4>
                         <p className="text-xs text-slate-400 leading-relaxed">
-                          While Webring Studio is open, it listens on{' '}
+                          While Circle Studio is open, it listens on{' '}
                           <code>{mcpInfo?.status.endpointUrl || 'http://127.0.0.1:<port>/mcp'}</code>{' '}
                           (SSE: <code>/mcp/sse</code>). The port stays the same across restarts. Any
                           tool call executed by your AI agent updates the Studio UI and Live Activity
@@ -12082,7 +12082,7 @@ git push -u origin main --force`}
                         Connecting a client to the live app (HTTP)
                       </h4>
                       <ol className="text-xs text-slate-300 list-decimal list-inside space-y-1">
-                        <li>Open Webring Studio (it must be running).</li>
+                        <li>Open Circle Studio (it must be running).</li>
                         <li>
                           In the <strong>AI Agent (MCP)</strong> tab, click <strong>Copy Claude Code
                           command</strong> or <strong>Copy config</strong>. Both carry your token as an{' '}
@@ -12248,7 +12248,7 @@ git push -u origin main --force`}
                       <p className="leading-relaxed">
                         An agent can walk someone through getting their site online, step by step. Ask
                         your MCP client to run the <code>guided-setup</code> prompt, or say "help me set up
-                        Webring Studio". The agent signs you in to GitHub (you enter a short code on
+                        Circle Studio". The agent signs you in to GitHub (you enter a short code on
                         github.com; the token stays in your keychain and is never shown to the agent),
                         creates your <code>&lt;username&gt;.github.io</code> site, publishes it and checks
                         that it's live. It follows the same steps as the in-app setup wizard, so you can
@@ -12794,7 +12794,7 @@ git push -u origin main --force`}
                         </h4>
                         <p className="text-xs text-slate-300 leading-relaxed">
                           <strong>Not unless you explicitly choose to publish them.</strong> By
-                          default, Webring Studio enables the{' '}
+                          default, Circle Studio enables the{' '}
                           <strong>Social Graph Privacy & Anti-Scraping Shield</strong>:
                         </p>
                         <ul className="text-xs text-slate-400 list-disc list-inside space-y-1 pl-2">
@@ -12819,11 +12819,11 @@ git push -u origin main --force`}
 
                       <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
                         <h4 className="font-bold text-sm text-purple-400">
-                          Q: If I manage multiple online personas in Webring Studio, can anyone link
+                          Q: If I manage multiple online personas in Circle Studio, can anyone link
                           them together?
                         </h4>
                         <p className="text-xs text-slate-300 leading-relaxed">
-                          <strong>No.</strong> Webring Studio enforces{' '}
+                          <strong>No.</strong> Circle Studio enforces{' '}
                           <strong>Strict Multi-Persona Compartmentalization</strong>: each persona has
                           its own isolated SQLite database file (<code>persona-&lt;id&gt;.sqlite</code>),
                           its own freshly generated Ed25519 cryptographic keypair and{' '}
@@ -12884,7 +12884,7 @@ git push -u origin main --force`}
                           site without a backend server?
                         </h4>
                         <p className="text-xs text-slate-300 leading-relaxed">
-                          Webring Studio uses a <strong>Dual-Layer Social Architecture</strong>:
+                          Circle Studio uses a <strong>Dual-Layer Social Architecture</strong>:
                         </p>
                         <ul className="text-xs text-slate-400 list-disc list-inside space-y-1 pl-2">
                           <li>
@@ -12897,7 +12897,7 @@ git push -u origin main --force`}
                           </li>
                           <li>
                             <strong>Layer 2 (Optional Public Guestbook):</strong> For casual web
-                            visitors who don't use Webring Studio, you can enable the optional{' '}
+                            visitors who don't use Circle Studio, you can enable the optional{' '}
                             <strong>Giscus / Utterances</strong> widget in the Publish tab.
                           </li>
                         </ul>
@@ -12909,7 +12909,7 @@ git push -u origin main --force`}
                           crawling?
                         </h4>
                         <p className="text-xs text-slate-300 leading-relaxed">
-                          Webring Studio's <code>RingCrawler</code> and static site generator include:
+                          Circle Studio's <code>RingCrawler</code> and static site generator include:
                         </p>
                         <ul className="text-xs text-slate-400 list-disc list-inside space-y-1 pl-2">
                           <li>
@@ -13099,7 +13099,7 @@ git push -u origin main --force`}
                 <div className="flex-1 min-w-0">
                   <h3 className="text-sm font-bold text-white">Credits</h3>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    Webring Studio · Envisioned &amp; Orchestrated by <strong className="text-slate-200">Corey Lines</strong> · Oct 2026
+                    Circle Studio · Envisioned &amp; Orchestrated by <strong className="text-slate-200">Corey Lines</strong> · Oct 2026
                   </p>
                 </div>
                 <button

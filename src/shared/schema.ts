@@ -949,7 +949,7 @@ export function buildRingRequestUri(token: string): string {
  */
 export function parseRingRequestUri(uriOrToken: string): string | null {
   const trimmed = uriOrToken.trim();
-  if (!trimmed.startsWith('webring:')) return trimmed || null;
+  if (!trimmed.startsWith('webring:') && !trimmed.startsWith('circle:')) return trimmed || null;
   try {
     const parsed = new URL(trimmed);
     if (parsed.hostname !== 'ring-request' && parsed.pathname.replace(/^\/+/, '') !== 'ring-request') {
@@ -995,7 +995,7 @@ export function buildFriendNoticeUri(token: string): string {
 /** Reads a `webring://friend-notice?token=…` link (or a bare token). */
 export function parseFriendNoticeUri(uriOrToken: string): string | null {
   const trimmed = uriOrToken.trim();
-  if (!trimmed.startsWith('webring:')) return trimmed || null;
+  if (!trimmed.startsWith('webring:') && !trimmed.startsWith('circle:')) return trimmed || null;
   try {
     const parsed = new URL(trimmed);
     if (parsed.hostname !== 'friend-notice' && parsed.pathname.replace(/^\/+/, '') !== 'friend-notice') {
@@ -1121,7 +1121,7 @@ export interface CompleteSiteBundle {
 }
 
 /**
- * Local Studio Workspace (strictly local to Webring Studio; never exported to public static sites).
+ * Local Studio Workspace (strictly local to Circle Studio; never exported to public static sites).
  * Personas can belong to 0, 1, or multiple Workspaces (M:N membership).
  */
 export type WorkspaceIntent = 'social' | 'agent-dev' | 'community' | 'hobby' | 'custom';
@@ -1822,7 +1822,7 @@ export interface WebringDeepLinkAction {
 export function parseWebringUri(uri: string): WebringDeepLinkAction | null {
   try {
     const parsed = new URL(uri);
-    if (parsed.protocol !== 'webring:') return null;
+    if (parsed.protocol !== 'webring:' && parsed.protocol !== 'circle:') return null;
     const actionParam = parsed.searchParams.get('action') || 'share';
     const action = (['post', 'like', 'share', 'recommendation', 'comment', 'friend', 'join-ring'].includes(actionParam)
       ? actionParam

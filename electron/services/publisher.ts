@@ -802,7 +802,7 @@ export class SitePublisher {
         const newTreeSha = (treeRes.body as { sha: string }).sha;
 
         const commitRes = await gh(`${repoPath}/git/commits`, 'POST', {
-          message: `Publish site via Webring Studio (${toUpload.length} changed, ${toRemove.length} removed)`,
+          message: `Publish site via Circle Studio (${toUpload.length} changed, ${toRemove.length} removed)`,
           tree: newTreeSha,
           parents: [baseCommitSha],
         });
@@ -965,7 +965,7 @@ export class SitePublisher {
     const createEndpoint = options.isOrg ? `/orgs/${encodeURIComponent(owner)}/repos` : '/user/repos';
     const createRes = await this.githubRequest(token, createEndpoint, 'POST', {
       name: repo,
-      description: 'My Webring Studio site',
+      description: 'My Circle Studio site',
       homepage: githubPagesSiteUrl(owner, repo),
       private: false,
       auto_init: true,
@@ -1232,8 +1232,8 @@ export class SitePublisher {
         const newCommitRes = await this.githubRequest(token, `${repoPath}/git/commits`, 'POST', {
           message:
             mode === 'tombstone'
-              ? 'Void Webring Studio site content (tombstone)'
-              : 'Remove Webring Studio published site files',
+              ? 'Void Circle Studio site content (tombstone)'
+              : 'Remove Circle Studio published site files',
           tree: (newTreeRes.body as { sha: string }).sha,
           parents: [baseCommitSha],
         });
@@ -1260,7 +1260,7 @@ export class SitePublisher {
         message:
           mode === 'tombstone'
             ? `${pagesNote}replaced ${owner}/${repo}@${branch} with blank tombstone documents (${affectedCount} file(s) updated/removed).`
-            : `${pagesNote}removed ${affectedCount} Webring Studio file(s) from ${owner}/${repo}@${branch}.`,
+            : `${pagesNote}removed ${affectedCount} Circle Studio file(s) from ${owner}/${repo}@${branch}.`,
       };
     } catch (err: unknown) {
       return {
@@ -1364,7 +1364,7 @@ export class SitePublisher {
           message:
             voided > 0
               ? `Overwrote ${voided} core file(s) with blank tombstones on ${settings.host}:${root || '/'}.`
-              : `Removed ${removed} Webring Studio file(s) from ${settings.host}:${root || '/'}.`,
+              : `Removed ${removed} Circle Studio file(s) from ${settings.host}:${root || '/'}.`,
         };
       } catch (err: unknown) {
         await sftp.end().catch(() => undefined);
@@ -1414,7 +1414,7 @@ export class SitePublisher {
         message:
           voided > 0
             ? `Overwrote ${voided} core file(s) with blank tombstones on ${settings.host}:${root || '/'}.`
-            : `Removed ${removed} Webring Studio file(s) from ${settings.host}:${root || '/'}.`,
+            : `Removed ${removed} Circle Studio file(s) from ${settings.host}:${root || '/'}.`,
       };
     } catch (err: unknown) {
       client.close();

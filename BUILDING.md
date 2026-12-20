@@ -1,6 +1,6 @@
-# Building Webring Studio Executables
+# Building Circle Studio Executables
 
-Webring Studio uses [`electron-builder`](https://www.electron.build/) configured in [electron-builder.yml](./electron-builder.yml) to produce desktop executables for **Windows**, **macOS**, and **Linux** (including **Arch Linux / Omarchy** and Debian/Ubuntu).
+Circle Studio uses [`electron-builder`](https://www.electron.build/) configured in [electron-builder.yml](./electron-builder.yml) to produce desktop executables for **Windows**, **macOS**, and **Linux** (including **Arch Linux / Omarchy** and Debian/Ubuntu).
 
 Builds are **unsigned by default** so anyone can compile an executable for their own machine without purchasing code-signing certificates.
 
@@ -30,7 +30,7 @@ All packaged artifacts are written to `release/` (gitignored).
 | --- | --- |
 | `npm run dist` | Builds the default executable(s) for your current OS |
 | `npm run pack:dir` | Builds an unpacked app folder (fast local smoke test, no installer) |
-| `npm run dist:win` | Windows NSIS installer (`Webring Studio Setup *.exe`) + standalone portable (`Webring Studio-*-portable.exe`) |
+| `npm run dist:win` | Windows NSIS installer (`Circle Studio Setup *.exe`) + standalone portable (`Circle Studio-*-portable.exe`) |
 | `npm run dist:mac` | macOS `.dmg` and `.zip` (`arm64` and `x64`) |
 | `npm run dist:linux` | Linux `.AppImage`, `.deb` (Debian/Ubuntu), and `.pacman` (Arch Linux / Omarchy) |
 
@@ -45,8 +45,8 @@ npm run dist:win
 ```
 
 Outputs in `release/`:
-- `Webring Studio Setup <version>.exe` — standard installer (adds Start Menu & Desktop shortcuts and registers the `webring://` protocol).
-- `Webring Studio-<version>-portable.exe` — single standalone executable you can run directly without installing.
+- `Circle Studio Setup <version>.exe` — standard installer (adds Start Menu & Desktop shortcuts and registers the `webring://` protocol).
+- `Circle Studio-<version>-portable.exe` — single standalone executable you can run directly without installing.
 
 **Running an unsigned Windows build:** Windows SmartScreen may show *"Windows protected your PC"*. Click **More info → Run anyway** (only for builds you created yourself or trust).
 
@@ -59,8 +59,8 @@ npm run dist:mac
 ```
 
 Outputs in `release/`:
-- `Webring Studio-<version>-arm64.dmg` / `.zip` (Apple Silicon)
-- `Webring Studio-<version>.dmg` / `.zip` (Intel x64)
+- `Circle Studio-<version>-arm64.dmg` / `.zip` (Apple Silicon)
+- `Circle Studio-<version>.dmg` / `.zip` (Intel x64)
 
 To build only for your Mac's architecture (faster):
 ```bash
@@ -85,7 +85,7 @@ npm run dist:linux
 ```
 
 Outputs in `release/`:
-- `Webring Studio-<version>.AppImage` — universal single-file executable (works on most distros, including **Omarchy**, Arch, Fedora, Ubuntu).
+- `Circle Studio-<version>.AppImage` — universal single-file executable (works on most distros, including **Omarchy**, Arch, Fedora, Ubuntu).
 - `webring-studio_<version>_amd64.deb` — Debian / Ubuntu package (`sudo apt install ./release/webring-studio_*.deb`).
 - `webring-studio-<version>.pacman` — native Arch Linux / **Omarchy** package (`sudo pacman -U ./release/webring-studio-*.pacman`).
 

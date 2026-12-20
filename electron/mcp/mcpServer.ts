@@ -281,7 +281,7 @@ export const MCP_PROTOCOL_VERSION = '2024-11-05';
 
 /** Told to every MCP client at `initialize`, so an agent knows how to help a new user. */
 export const MCP_SERVER_INSTRUCTIONS =
-  'Webring Studio runs a personal website as static files: the app (on this computer) holds the database and signing keys, ' +
+  'Circle Studio runs a personal website as static files: the app (on this computer) holds the database and signing keys, ' +
   'and publishing copies signed files to a host such as GitHub Pages. If the user is new or their site is not live yet, ' +
   'call webring_get_setup_status first, or use the "guided-setup" prompt to walk them through connecting GitHub, ' +
   'creating their site and publishing it.';
@@ -468,7 +468,7 @@ export class WebringMcpServer {
   private requireApp(action: string): McpAppServices {
     if (!this.appServices) {
       throw new Error(
-        `Open Webring Studio to ${action}. This needs the running app (it unlocks your keys and GitHub sign-in from the system keychain); ` +
+        `Open Circle Studio to ${action}. This needs the running app (it unlocks your keys and GitHub sign-in from the system keychain); ` +
           'connect your MCP client to the app\'s live HTTP/SSE endpoint instead of the stdio server.'
       );
     }
@@ -487,8 +487,8 @@ export class WebringMcpServer {
         configPath: path.join(this.userDataDir, 'scheduler.json'),
         listPersonaIds: () => this.personaManager.listPersonaRecords().map((p) => p.id),
         runner: {
-          sync: () => Promise.reject(new Error('Open Webring Studio to run scheduled jobs.')),
-          publish: () => Promise.reject(new Error('Open Webring Studio to run scheduled jobs.')),
+          sync: () => Promise.reject(new Error('Open Circle Studio to run scheduled jobs.')),
+          publish: () => Promise.reject(new Error('Open Circle Studio to run scheduled jobs.')),
         },
       })
     );
@@ -573,7 +573,7 @@ export class WebringMcpServer {
       {
         name: 'webring_list_workspaces',
         description:
-          'List local Webring Studio Workspaces (persona groups), including each workspace’s id, name, intent, persona count, and active status. Workspaces are strictly local and never exported.',
+          'List local Circle Studio Workspaces (persona groups), including each workspace’s id, name, intent, persona count, and active status. Workspaces are strictly local and never exported.',
         inputSchema: {
           type: 'object',
           properties: {},
@@ -582,7 +582,7 @@ export class WebringMcpServer {
       {
         name: 'webring_list_personas',
         description:
-          'List compartmentalized online personas in Webring Studio (optionally filtered by workspaceId), including their workspaceIds, active status, did:web identity, siteUrl, and item/friend/photo counts.',
+          'List compartmentalized online personas in Circle Studio (optionally filtered by workspaceId), including their workspaceIds, active status, did:web identity, siteUrl, and item/friend/photo counts.',
         inputSchema: {
           type: 'object',
           properties: {
@@ -630,7 +630,7 @@ export class WebringMcpServer {
       },
       {
         name: 'webring_switch_persona',
-        description: 'Switch the active persona in Webring Studio by personaId.',
+        description: 'Switch the active persona in Circle Studio by personaId.',
         inputSchema: {
           type: 'object',
           properties: {
@@ -1626,7 +1626,7 @@ export class WebringMcpServer {
       {
         name: 'webring_set_schedule',
         description:
-          'Set the persona’s schedules. Presets: {"kind":"interval","minutes":15|60|360|720}, {"kind":"daily","time":"HH:MM"}, {"kind":"weekly","weekday":0-6,"time":"HH:MM"}. Publish destinations: local, remote (SFTP/FTP), github. Scheduled publishes skip when nothing changed. Jobs run while Webring Studio is open or in the menu bar. Auto-publish syncs and publishes (to the publish destination) a set delay after a post, like, share, photo, friend or ring change; changes within the delay go out together.',
+          'Set the persona’s schedules. Presets: {"kind":"interval","minutes":15|60|360|720}, {"kind":"daily","time":"HH:MM"}, {"kind":"weekly","weekday":0-6,"time":"HH:MM"}. Publish destinations: local, remote (SFTP/FTP), github. Scheduled publishes skip when nothing changed. Jobs run while Circle Studio is open or in the menu bar. Auto-publish syncs and publishes (to the publish destination) a set delay after a post, like, share, photo, friend or ring change; changes within the delay go out together.',
         inputSchema: {
           type: 'object',
           properties: {
@@ -1653,7 +1653,7 @@ export class WebringMcpServer {
       {
         name: 'webring_run_scheduled_job',
         description:
-          'Run the persona’s scheduled sync or publish right now (publish skips if nothing changed). Needs the Webring Studio app; the stdio server can only edit schedules.',
+          'Run the persona’s scheduled sync or publish right now (publish skips if nothing changed). Needs the Circle Studio app; the stdio server can only edit schedules.',
         inputSchema: {
           type: 'object',
           properties: {
@@ -2080,7 +2080,7 @@ export class WebringMcpServer {
       {
         name: 'opsec-privacy-audit',
         description:
-          'Audit all personas in Webring Studio for cross-persona domain correlation, Social Graph Privacy Shield settings, and Friend TOFU Ed25519 key status.',
+          'Audit all personas in Circle Studio for cross-persona domain correlation, Social Graph Privacy Shield settings, and Friend TOFU Ed25519 key status.',
         arguments: [],
       },
     ];
@@ -2135,7 +2135,7 @@ export class WebringMcpServer {
       if (enforcePolicy) {
         const tier = getMcpToolTier(name, args);
         if (this.readOnlyMode && tier !== 'read') {
-          const msg = `MCP server is in Read-Only mode. Tool "${name}" (${tier}) is disabled until you allow writes in Webring Studio's MCP tab.`;
+          const msg = `MCP server is in Read-Only mode. Tool "${name}" (${tier}) is disabled until you allow writes in Circle Studio's MCP tab.`;
           this.recordActivity('tools/call', msg, false, name);
           return {
             content: [{ type: 'text', text: JSON.stringify({ error: msg, readOnlyMode: true }, null, 2) }],
@@ -2181,7 +2181,7 @@ export class WebringMcpServer {
             tier,
             summary,
             expiresAt: approval.expiresAt,
-            message: `This needs the user's approval in Webring Studio: ${summary}`,
+            message: `This needs the user's approval in Circle Studio: ${summary}`,
           };
           this.recordActivity('tools/call', `Waiting for approval: ${summary}`, true, name, approvalPersonaId);
           return {
@@ -3075,7 +3075,7 @@ export class WebringMcpServer {
           const ctx = this.resolveContext(args);
           if (isNetworkDisabled()) {
             throw new Error(
-              "Searching a Webring Hub contacts it, which read-only mode doesn't allow. Allow writes in Webring Studio's MCP tab to search."
+              "Searching a Webring Hub contacts it, which read-only mode doesn't allow. Allow writes in Circle Studio's MCP tab to search."
             );
           }
           const res = await ctx.webringHubService.search(String(args.url || ''), String(args.query || ''), {
@@ -3225,7 +3225,7 @@ export class WebringMcpServer {
         case 'webring_run_scheduled_job': {
           const ctx = this.resolveContext(args);
           if (!this.attachedScheduler) {
-            throw new Error('Open Webring Studio to run scheduled jobs (the stdio server can only edit schedules).');
+            throw new Error('Open Circle Studio to run scheduled jobs (the stdio server can only edit schedules).');
           }
           const job = args.job === 'publish' ? 'publish' : 'sync';
           const result = await this.attachedScheduler.runNow(ctx.persona.id, job);
@@ -3328,7 +3328,7 @@ export class WebringMcpServer {
           const held = ctx.db.getHeldAgentChanges().length;
           if (held > 0) {
             throw new Error(
-              `${held} agent change(s) are waiting for the user's review in Webring Studio and can't be published until they release them.`
+              `${held} agent change(s) are waiting for the user's review in Circle Studio and can't be published until they release them.`
             );
           }
           const res = await this.withPersonaLock(ctx.persona.id, () =>
@@ -3347,7 +3347,7 @@ export class WebringMcpServer {
           const ctx = this.resolveContext(args);
           if (isNetworkDisabled()) {
             throw new Error(
-              "Checking the live site contacts your host, which read-only mode doesn't allow. Allow writes in Webring Studio's MCP tab to check it."
+              "Checking the live site contacts your host, which read-only mode doesn't allow. Allow writes in Circle Studio's MCP tab to check it."
             );
           }
           const res = await checkLiveSite(ctx);
@@ -3920,9 +3920,9 @@ export class WebringMcpServer {
               content: {
                 type: 'text',
                 text: [
-                  `Please help me get my Webring Studio site online. I'm not technical, so explain each step in plain language and wait for me where I need to do something. ${personaClause}`,
+                  `Please help me get my Circle Studio site online. I'm not technical, so explain each step in plain language and wait for me where I need to do something. ${personaClause}`,
                   '',
-                  'Start by explaining in two or three sentences how it works: Webring Studio on my computer keeps my posts, photos and signing key in a local database; publishing copies signed, static files to my public site (GitHub Pages, free); nothing is public until I publish; syncing fetches my friends\' sites into my local feed.',
+                  'Start by explaining in two or three sentences how it works: Circle Studio on my computer keeps my posts, photos and signing key in a local database; publishing copies signed, static files to my public site (GitHub Pages, free); nothing is public until I publish; syncing fetches my friends\' sites into my local feed.',
                   '',
                   'Then call webring_get_setup_status and work through the steps that are not "done", in order:',
                   '1. profile: ask what name I want people to see (and an optional one-line bio), then save it with webring_update_profile.',
@@ -3946,7 +3946,7 @@ export class WebringMcpServer {
               role: 'user',
               content: {
                 type: 'text',
-                text: `Please audit my Webring Studio security and privacy posture:\n1. Call webring_list_personas and check if any personas share the same domain hostname.\n2. Call webring_get_profile and webring_get_addons to inspect my Social Graph Privacy Shield settings and optional Analytics/AdSense add-ons.\n3. Call webring_list_friends and check if any friend has keyStatus === "changed" (TOFU key mismatch warning).`,
+                text: `Please audit my Circle Studio security and privacy posture:\n1. Call webring_list_personas and check if any personas share the same domain hostname.\n2. Call webring_get_profile and webring_get_addons to inspect my Social Graph Privacy Shield settings and optional Analytics/AdSense add-ons.\n3. Call webring_list_friends and check if any friend has keyStatus === "changed" (TOFU key mismatch warning).`,
               },
             },
           ],

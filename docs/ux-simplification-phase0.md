@@ -1,4 +1,4 @@
-# Phase 0: Webring Studio UX Simplification Spec
+# Phase 0: Circle Studio UX Simplification Spec
 
 **Target Audiences**
 - **Simple Mode (Default):** Creators, freelancers, and everyday non-developer users looking to augment algorithm-driven platforms (Facebook, Instagram) with a personal, user-owned social space.

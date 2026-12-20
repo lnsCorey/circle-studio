@@ -1,31 +1,31 @@
-# Terms of Service — Webring Studio
+# Terms of Service — Circle Studio
 
 **Effective Date:** December 7, 2026  
 **Publisher:** Corey Lines  
 **Website:** https://studio.lines2code.com  
 **Contact:** `corey@lines2code.com`
 
-By downloading, installing, or using **Webring Studio** (the "Software"), you agree to these Terms of Service ("Terms"). If you do not agree, do not install or use the Software.
+By downloading, installing, or using **Circle Studio** (the "Software"), you agree to these Terms of Service ("Terms"). If you do not agree, do not install or use the Software.
 
 ## 1. Distribution & Licensing
 
-- **Apple App Store Builds:** Copies of Webring Studio purchased or downloaded through the Apple App Store are licensed to you under Apple's Standard Licensed Application End User License Agreement (EULA) in addition to these Terms. All billing, refunds, and app updates for App Store copies are handled by Apple under App Store policies.
-- **Open-Source Code:** The source code for Webring Studio is also made publicly available on GitHub under the license specified in the repository's `LICENSE` file. If you build the Software yourself from source, your rights and obligations for that build are governed by that open-source license.
-- **Trademarks & Branding:** Except as permitted by the applicable license, the "Webring Studio" name and official app artwork remain the property of Corey Lines.
+- **Apple App Store Builds:** Copies of Circle Studio purchased or downloaded through the Apple App Store are licensed to you under Apple's Standard Licensed Application End User License Agreement (EULA) in addition to these Terms. All billing, refunds, and app updates for App Store copies are handled by Apple under App Store policies.
+- **Open-Source Code:** The source code for Circle Studio is also made publicly available on GitHub under the license specified in the repository's `LICENSE` file. If you build the Software yourself from source, your rights and obligations for that build are governed by that open-source license.
+- **Trademarks & Branding:** Except as permitted by the applicable license, the "Circle Studio" name and official app artwork remain the property of Corey Lines.
 
 ## 2. Your Content & Responsibilities
 
-Webring Studio is a local-first authoring and publishing tool. You retain full ownership of all websites, posts, images, keys, and other content you create with the Software.
+Circle Studio is a local-first authoring and publishing tool. You retain full ownership of all websites, posts, images, keys, and other content you create with the Software.
 
 You are solely responsible for:
 
 - All content you publish to any web host, GitHub Pages repository, SFTP/FTP server, Community Relay, Webring Hub, or federated network.
 - Ensuring your published content and use of third-party services comply with applicable laws and the terms of those third-party services.
-- Backing up your local databases, media, and cryptographic recovery phrases or vaults. Because Webring Studio is local-first, **Corey Lines cannot recover lost data, passwords, or private signing keys.**
+- Backing up your local databases, media, and cryptographic recovery phrases or vaults. Because Circle Studio is local-first, **Corey Lines cannot recover lost data, passwords, or private signing keys.**
 
 ## 3. Third-Party Services & Decentralized Content
 
-Webring Studio allows you to connect to independent third-party servers (including GitHub, SFTP/FTP hosts, Webring Hubs, Bluesky, Fediverse instances, and friends' personal websites). Corey Lines does not operate, endorse, or control third-party sites or Hubs, and is not responsible for their availability, security, privacy practices, or user-generated content.
+Circle Studio allows you to connect to independent third-party servers (including GitHub, SFTP/FTP hosts, Webring Hubs, Bluesky, Fediverse instances, and friends' personal websites). Corey Lines does not operate, endorse, or control third-party sites or Hubs, and is not responsible for their availability, security, privacy practices, or user-generated content.
 
 ## 4. Disclaimer of Warranties
 

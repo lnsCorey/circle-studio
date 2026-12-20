@@ -91,7 +91,7 @@ export const StudioThemesView: React.FC<StudioThemesViewProps> = ({
     });
     setSaveName('');
     setSaveDesc('');
-    setStatusMessage(`Saved "${trimmed}" and applied it to Webring Studio.`);
+    setStatusMessage(`Saved "${trimmed}" and applied it to Circle Studio.`);
   };
 
   const textOnBg = computeContrastRatio(draft.colors.text, draft.colors.bg);
@@ -150,7 +150,7 @@ export const StudioThemesView: React.FC<StudioThemesViewProps> = ({
           <span>Studio Themes</span>
         </h1>
         <p className="text-sm text-slate-400">
-          Customize the look and feel of Webring Studio itself. Themes apply to this Studio install across all personas and never alter your published static sites.
+          Customize the look and feel of Circle Studio itself. Themes apply to this Studio install across all personas and never alter your published static sites.
         </p>
       </header>
 

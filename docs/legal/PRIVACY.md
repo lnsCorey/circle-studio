@@ -1,4 +1,4 @@
-# Privacy Policy — Webring Studio
+# Privacy Policy — Circle Studio
 
 **Effective Date:** December 7, 2026  
 **Publisher:** Corey Lines  
@@ -7,13 +7,13 @@
 
 ## Overview
 
-Webring Studio is a local-first desktop application for creating and publishing personal websites, photo albums, and decentralized webring feeds. **We do not collect, sell, rent, or transmit your personal data to Corey Lines.**
+Circle Studio is a local-first desktop application for creating and publishing personal websites, photo albums, and decentralized webring feeds. **We do not collect, sell, rent, or transmit your personal data to Corey Lines.**
 
-For Apple App Store Privacy Nutrition Labels, Webring Studio's data practice is **Data Not Collected**.
+For Apple App Store Privacy Nutrition Labels, Circle Studio's data practice is **Data Not Collected**.
 
 ## 1. Data Stored Locally on Your Device
 
-All content you create or manage in Webring Studio is stored exclusively on your own computer:
+All content you create or manage in Circle Studio is stored exclusively on your own computer:
 
 - **Profile, posts, albums, friends, notes, and settings:** Stored in local SQLite database files inside your operating system's application data directory (or inside the macOS App Sandbox container).
 - **Cryptographic keys and publishing credentials:** Ed25519 signing keys, GitHub tokens, SFTP/FTP passwords, and proxy credentials are encrypted using your operating system's native secure storage (macOS Keychain, Windows DPAPI, or Linux Secret Service) via Electron `safeStorage`.
@@ -23,11 +23,11 @@ We have no servers that store your databases, keys, passwords, or private notes,
 
 ## 2. Analytics, Telemetry, and Crash Reporting
 
-Webring Studio **does not** include any built-in analytics, usage tracking, advertising SDKs, or automatic crash reporting. We do not track how you use the app.
+Circle Studio **does not** include any built-in analytics, usage tracking, advertising SDKs, or automatic crash reporting. We do not track how you use the app.
 
 ## 3. User-Initiated Network Connections
 
-Webring Studio only makes network connections when you explicitly configure or trigger a feature. In every case, data travels directly between your device and the third-party destination you chose:
+Circle Studio only makes network connections when you explicitly configure or trigger a feature. In every case, data travels directly between your device and the third-party destination you chose:
 
 - **Publishing your site:** Connecting to GitHub (via OAuth/API), an SFTP/FTP server, or a Community Relay you configure to upload your static site files.
 - **Friend & webring crawling:** Fetching public JSON feeds, profiles, and media from the URLs of friends and webrings you choose to follow.
@@ -39,11 +39,11 @@ Each third-party host, Hub, or federated service you connect to is governed by i
 
 ## 4. Optional Static-Site Add-Ons (Google Analytics & AdSense)
 
-Webring Studio includes optional configuration fields that let you embed Google Analytics (GA4) or Google AdSense into **your own exported static website**. These add-ons are disabled by default, are never loaded inside the Webring Studio desktop application itself, and only affect visitors to your independently hosted website if you choose to enable them.
+Circle Studio includes optional configuration fields that let you embed Google Analytics (GA4) or Google AdSense into **your own exported static website**. These add-ons are disabled by default, are never loaded inside the Circle Studio desktop application itself, and only affect visitors to your independently hosted website if you choose to enable them.
 
 ## 5. Children's Privacy
 
-Webring Studio does not knowingly collect personal information from anyone, including children under 13 (or the applicable age of digital consent in your jurisdiction).
+Circle Studio does not knowingly collect personal information from anyone, including children under 13 (or the applicable age of digital consent in your jurisdiction).
 
 ## 6. Changes to This Policy
 

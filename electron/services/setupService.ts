@@ -194,7 +194,7 @@ export async function getSetupStatus(
     } else if (options.checkGitHub) {
       const token = storedGitHubToken(ctx);
       if (!token) {
-        add('github', 'done', 'A GitHub sign-in is saved. Open Webring Studio to check it still works.');
+        add('github', 'done', 'A GitHub sign-in is saved. Open Circle Studio to check it still works.');
       } else {
         let user: GitHubUser | null = null;
         let unreachable = false;

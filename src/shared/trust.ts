@@ -1,5 +1,5 @@
 /**
- * Canonical Trust Taxonomy for Webring Studio (Phase 1 / Epic 3).
+ * Canonical Trust Taxonomy for Circle Studio (Phase 1 / Epic 3).
  *
  * Explicitly distinguishes mathematically verified Ed25519 TOFU peer content
  * from Webring Hub discovery hints and external honor-system federation bridges

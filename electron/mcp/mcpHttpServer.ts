@@ -46,9 +46,9 @@ interface StoredHttpSettings {
 }
 
 /**
- * Loopback-only (127.0.0.1) HTTP & SSE MCP Server for Webring Studio.
+ * Loopback-only (127.0.0.1) HTTP & SSE MCP Server for Circle Studio.
  * Allows local AI agents and automation tools to connect to the live running
- * Webring Studio instance over Streamable HTTP (`POST /mcp`) or SSE (`GET /mcp/sse`).
+ * Circle Studio instance over Streamable HTTP (`POST /mcp`) or SSE (`GET /mcp/sse`).
  */
 export class McpHttpServer {
   private server: http.Server | null = null;
@@ -380,7 +380,7 @@ export class McpHttpServer {
       return {
         status: 401,
         message:
-          'A valid access token is required as "Authorization: Bearer <token>" (see the MCP tab in Webring Studio). Tokens in the URL are not accepted.',
+          'A valid access token is required as "Authorization: Bearer <token>" (see the MCP tab in Circle Studio). Tokens in the URL are not accepted.',
       };
     }
     return null;

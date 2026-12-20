@@ -1,14 +1,14 @@
 <p align="center">
-  <img src="images/logo-icon.png" alt="Webring Studio logo" width="128" height="128" />
+  <img src="images/logo-icon.png" alt="Circle Studio logo" width="128" height="128" />
 </p>
 
-# Webring Studio
+# Circle Studio
 
 **Where people own their identity, relationships, and memories; and agents carry an identity, share relationships, and externalize memory.**
 
-> *Webring Studio is a local-first social publishing system where personal websites become durable memory for both humans and AI agents.*
+> *Circle Studio is a local-first social publishing system where personal websites become durable memory for both humans and AI agents.*
 
-Instead of creating an account on somebody else's platform, you run Webring Studio on your own computer. Your posts, photos, private memory notes, social graph, cryptographic identity, and AI-accessible history stay under your control. Publishing generates signed static files that can be hosted anywhere.
+Instead of creating an account on somebody else's platform, you run Circle Studio on your own computer. Your posts, photos, private memory notes, social graph, cryptographic identity, and AI-accessible history stay under your control. Publishing generates signed static files that can be hosted anywhere.
 
 The result is somewhere between:
 
@@ -20,7 +20,7 @@ The result is somewhere between:
 ...without requiring a central server, platform account, algorithmic feed, or permanent online service.
 
 > [!WARNING]
-> **Webring Studio is in active development.** Features, data formats and published file layouts may change between versions without migration paths, and some parts are untested outside the developer's machine. Use encrypted `.webring-vault` backups and 12/24-word recovery phrases to protect anything you care about.
+> **Circle Studio is in active development.** Features, data formats and published file layouts may change between versions without migration paths, and some parts are untested outside the developer's machine. Use encrypted `.webring-vault` backups and 12/24-word recovery phrases to protect anything you care about.
 
 ## A Different Model
 
@@ -30,7 +30,7 @@ Most social platforms work like this:
 - Algorithms decide visibility
 - Identity belongs to the service
 
-Webring Studio works differently:
+Circle Studio works differently:
 - **You own the data** — local SQLite database, private memory notes, saved bookmarks, and feed preferences live on your machine
 - **You own the identity** — a [`did:web`](https://w3c-ccg.github.io/did-method-web/) backed by an Ed25519 key in your OS keychain (with 12/24-word seed phrases, `.webring-vault`, and M-of-N Social Recovery)
 - **You host the artifacts** — publishing emits signed static files (`HTML`, `JSON`, media, `/.well-known/did.json`, and optional `/llms.txt`) for GitHub Pages, SFTP/FTP, a blind Community Relay, or your own server
@@ -40,14 +40,14 @@ No central feed. No engagement algorithm. No server required.
 
 ## The Static-Site Doctrine (Why This Architecture Is Unconventional)
 
-Most modern social apps treat the web browser as a thin terminal into a remote, centralized database. **Webring Studio inverts that model completely** by enforcing a strict architectural boundary between two worlds:
+Most modern social apps treat the web browser as a thin terminal into a remote, centralized database. **Circle Studio inverts that model completely** by enforcing a strict architectural boundary between two worlds:
 
 1. **The Local Engine (on your computer):** An Electron desktop app backed by local `node:sqlite`, your OS keychain, a pure-WebAssembly **QuickJS** sandbox (`Toolsmith`), a built-in **MCP server**, and an optional **Local LLM Assistant** (`Ollama` / `LM Studio`). This is where all private state lives—your Ed25519 signing keys, private memory notes, friends' crawled feeds, feed ranking sliders, moderation/block lists, and local scripts.
 2. **The Static Signed Artifact (on the web):** When you click **Publish**, Studio compiles a self-contained bundle of static `HTML`, **Ed25519-signed JSON** (`/.well-known/did.json`, `/api/manifest.json`, `/api/profile.json`, `/api/items.json`, `/api/albums.json`, `/api/connections.json`), metadata-stripped photos, and optional end-to-end encrypted ciphertext (`/api/friends-feed.enc.json`). Once uploaded to GitHub Pages, SFTP/FTP, or a blind Community Relay, your site needs **zero backend code, zero database, and zero runtime secrets** to stay online.
 
 > [!NOTE]
 > **Static-Site Doctrine — Why split Local Engine from Static Artifact?**
-> Because a static website cannot be coerced into running an engagement algorithm, cannot leak a database it does not have, costs pennies (or \$0) to host anywhere, and survives even if the original software vendor disappears. Every feature in Webring Studio—from private friends-only feeds to AI agents, custom scripted widgets, and the **Mobile Companion PWA**—is deliberately designed to keep keys and signing **locally on your machine** and publish only **verifiable, immutable static files**.
+> Because a static website cannot be coerced into running an engagement algorithm, cannot leak a database it does not have, costs pennies (or \$0) to host anywhere, and survives even if the original software vendor disappears. Every feature in Circle Studio—from private friends-only feeds to AI agents, custom scripted widgets, and the **Mobile Companion PWA**—is deliberately designed to keep keys and signing **locally on your machine** and publish only **verifiable, immutable static files**.
 
 > [!NOTE]
 > **Static-Site Doctrine — Why is the Mobile Companion a Zero-Trust E2EE Remote Control?**
@@ -55,7 +55,7 @@ Most modern social apps treat the web browser as a thin terminal into a remote, 
 
 ## Humans, Memory, and AI
 
-Webring Studio is designed for a future where humans and AI agents work together.
+Circle Studio is designed for a future where humans and AI agents work together.
 
 Posts, conversations, saved items, private memory notes, communities, and relationships are stored as durable artifacts instead of disappearing into proprietary platforms. The built-in **MCP server** lets AI agents search your local memory, recall provenance-tagged context packs, record private working notes, and help draft or publish updates — while preserving human oversight and identity ownership.
 
@@ -91,7 +91,7 @@ Your social history, knowledge, and identity remain yours regardless of which AI
 
 ## Installation
 
-You can run Webring Studio from source (below) or build a standalone desktop executable for **Windows**, **macOS**, or **Linux** (including **Arch / Omarchy** and Debian/Ubuntu) — see [BUILDING.md](./BUILDING.md) for packaging and optional code-signing instructions.
+You can run Circle Studio from source (below) or build a standalone desktop executable for **Windows**, **macOS**, or **Linux** (including **Arch / Omarchy** and Debian/Ubuntu) — see [BUILDING.md](./BUILDING.md) for packaging and optional code-signing instructions.
 
 **Requirements**
 
@@ -112,7 +112,7 @@ git clone https://github.com/lnsCorey/webring-studio.git
 cd webring-studio
 npm install
 npm run build  
-npm run dev          # builds the UI and app, then opens Webring Studio (the first run downloads Electron)
+npm run dev          # builds the UI and app, then opens Circle Studio (the first run downloads Electron)
 ```
 
 Studio opens with a short splash (under 3 seconds) while it starts up. It's skipped when Studio starts at login in the background, when a `webring://` link opens it, or with `--no-splash`.
@@ -218,12 +218,12 @@ The **Site Design** tab sets how your published page looks, with a live preview 
 
   Your blocks keep their order in every template. Friends, contact, links and the guestbook go in the sidebar or rail where a template has one. Each template offers a suggested block order you can apply with one click.
 - **Look & feel:** accent colour (with a warning if it's hard to read on your theme), font, corner style, card or flat sections, background (theme, accent glow or blurred banner), banner height, profile photo shape and interactive extras.
-- **Interactive extras** (on by default, in every theme and template): clicking a photo opens it full size, with previous/next (arrow keys or swipe) and its caption. **⤢ Open** shows a post in a larger view, and the address (`#post-…`, `#photo-…`) links straight to it. Tables in text blocks sort when you click a column heading. Like, Share, Comment, Add friend and Join ring first show a short note that the action happens in Webring Studio, with an **Open in Webring Studio** button and, for visitors without the app, the link to copy or share. Visitors can tick **Don't ask again on this site** to skip it. It's a few KB of built-in script with no library and nothing loaded from elsewhere. Turn it off in Site Design for a page with no extras.
+- **Interactive extras** (on by default, in every theme and template): clicking a photo opens it full size, with previous/next (arrow keys or swipe) and its caption. **⤢ Open** shows a post in a larger view, and the address (`#post-…`, `#photo-…`) links straight to it. Tables in text blocks sort when you click a column heading. Like, Share, Comment, Add friend and Join ring first show a short note that the action happens in Circle Studio, with an **Open in Circle Studio** button and, for visitors without the app, the link to copy or share. Visitors can tick **Don't ask again on this site** to skip it. It's a few KB of built-in script with no library and nothing loaded from elsewhere. Turn it off in Site Design for a page with no extras.
 - **Page layout:** your banner, photo, name, bio and links always stay at the top. Below them, arrange **blocks** by dragging (or with the arrow buttons): photo albums (grid or carousel, all or chosen albums), posts and shares (filter by kind, limit the count), friends, **text** (Markdown, including tables), an image, link buttons, a featured post or album, contact links and a guestbook. Hide a block without deleting it, rename its heading, or reset to the default layout.
 
 Your design is saved in your signed `profile.json`, so it travels with your site. The published page and the preview come from the same code, so what you see is what gets published. Text blocks are rendered safely: HTML and unsafe links are never passed through.
 
-**About the browser's "Open …?" prompt:** when a visitor confirms an action, the browser asks before opening Webring Studio. That prompt is part of the browser, so no page can change or skip it. Chrome and Edge offer **Always allow** for that site (on https pages). While you run Studio from source, the prompt names it "Electron", because browsers show the name of the program that registered `webring://`. An installed (packaged) build shows "Webring Studio".
+**About the browser's "Open …?" prompt:** when a visitor confirms an action, the browser asks before opening Circle Studio. That prompt is part of the browser, so no page can change or skip it. Chrome and Edge offer **Always allow** for that site (on https pages). While you run Studio from source, the prompt names it "Electron", because browsers show the name of the program that registered `webring://`. An installed (packaged) build shows "Circle Studio".
 
 ### Media Library
 
@@ -329,11 +329,11 @@ In **Advanced Mode → Toolsmith**, you (or an AI assistant via MCP or the built
 
 > [!NOTE]
 > **Static-Site Doctrine — Why run user/AI scripts locally at build time instead of in visitors' browsers?**
-> Allowing dynamic user plugins or LLM-written JavaScript to run live on a published social page would turn every profile into an XSS vector and break Webring Studio's hash-pinned Content Security Policy. By executing tools **locally inside a QuickJS-WASM sandbox at build time** and emitting only **sanitized, signed static Markdown/HTML**, you get malleable, customizable personal software while every visitor still receives a fast, zero-tracking, script-hardened static page.
+> Allowing dynamic user plugins or LLM-written JavaScript to run live on a published social page would turn every profile into an XSS vector and break Circle Studio's hash-pinned Content Security Policy. By executing tools **locally inside a QuickJS-WASM sandbox at build time** and emitting only **sanitized, signed static Markdown/HTML**, you get malleable, customizable personal software while every visitor still receives a fast, zero-tracking, script-hardened static page.
 
 ### Built-In Local LLM Assistant (Ollama / LM Studio)
 
-In **Advanced Mode → AI Agent (MCP)**, you can connect a local OpenAI-compatible model (such as **Ollama** on `http://127.0.0.1:11434/v1` or **LM Studio** on `http://127.0.0.1:1234/v1`) to manage Webring Studio on your behalf—syncing friends, summarizing your neighborhood feed, drafting queued posts, searching hubs, or drafting & repairing **Toolsmith** scripts—with zero cloud API keys required.
+In **Advanced Mode → AI Agent (MCP)**, you can connect a local OpenAI-compatible model (such as **Ollama** on `http://127.0.0.1:11434/v1` or **LM Studio** on `http://127.0.0.1:1234/v1`) to manage Circle Studio on your behalf—syncing friends, summarizing your neighborhood feed, drafting queued posts, searching hubs, or drafting & repairing **Toolsmith** scripts—with zero cloud API keys required.
 
 - **Loopback-Only by Default:** Rejects non-localhost endpoints unless you explicitly opt in to a LAN/remote OpenAI-compatible server; optional API keys are sealed via Electron's OS keychain (`safeStorage`) and fail closed if unavailable.
 - **4096-Token Compact Tool Schemas:** Curated MCP tools are automatically compacted so local 7B–14B models (like `qwen2.5:7b` or `llama3.1:8b`) fit comfortably inside a default `4096`-token context window.
@@ -429,7 +429,7 @@ Requires Node 24 (see .nvmrc). Run `nvm use` before `npm ci`.
 | `npx tsc -p tsconfig.json --noEmit` | Type-check the UI |
 | `npx tsc -p tsconfig.electron.json --noEmit` | Type-check the Electron code |
 | `npm run mcp` | Build and start the stdio MCP server |
-| `node scripts/brand-dev-electron.mjs` | macOS: show "Webring Studio" and its icon in the Dock and app menu when running from source (runs automatically after `npm install` and before `npm run dev`) |
+| `node scripts/brand-dev-electron.mjs` | macOS: show "Circle Studio" and its icon in the Dock and app menu when running from source (runs automatically after `npm install` and before `npm run dev`) |
 | `python3 scripts/generate-icons.py` | Regenerate every app icon and branded image from `images/logo-icon.png` (macOS) |
 
 **No native modules.** Storage uses Node's built-in `node:sqlite`, available in Node 24 (tests, stdio MCP server) and in Electron 45's bundled Node 24 (the app), so nothing is compiled during install. If `ELECTRON_RUN_AS_NODE=1` is set in your shell (some editors set it), `npm run dev` will fail to open a window; unset it first.
@@ -469,7 +469,7 @@ Requires Node 24 (see .nvmrc). Run `nvm use` before `npm ci`.
 
 ## Legal
 
-**Use at your own risk.** Webring Studio is experimental software provided **"as is", without warranty of any kind**, express or implied, including fitness for a particular purpose and non-infringement. To the maximum extent permitted by law, the authors and contributors are not liable for any loss or damage arising from its use. That includes lost or corrupted data, lost or leaked keys and credentials, content published by mistake, and charges or penalties from hosting providers or third-party services.
+**Use at your own risk.** Circle Studio is experimental software provided **"as is", without warranty of any kind**, express or implied, including fitness for a particular purpose and non-infringement. To the maximum extent permitted by law, the authors and contributors are not liable for any loss or damage arising from its use. That includes lost or corrupted data, lost or leaked keys and credentials, content published by mistake, and charges or penalties from hosting providers or third-party services.
 
 You are responsible for:
 
@@ -480,6 +480,6 @@ You are responsible for:
 
 ### License
 
-Webring Studio is open-source software, licensed under the [Apache License, Version 2.0](LICENSE) (`Apache-2.0`). See [LICENSE](LICENSE) and [NOTICE](NOTICE) for full terms and trademark notices.
+Circle Studio is open-source software, licensed under the [Apache License, Version 2.0](LICENSE) (`Apache-2.0`). See [LICENSE](LICENSE) and [NOTICE](NOTICE) for full terms and trademark notices.
 
 Your own content (profile, posts, photos and links) stays yours; the license covers the program, not what you write or upload with it.

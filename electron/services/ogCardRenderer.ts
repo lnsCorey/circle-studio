@@ -101,7 +101,7 @@ export function buildTextOgCardHtml(input: TextOgCardInput): string {
     ${excerpt ? `<p class="excerpt">${excerpt}</p>` : ''}
   </div>
   <div class="footer">
-    <span class="host">${host || 'Webring Studio'}</span>
+    <span class="host">${host || 'Circle Studio'}</span>
     <span>Shared from ${author}'s Webring</span>
   </div>
 </body>

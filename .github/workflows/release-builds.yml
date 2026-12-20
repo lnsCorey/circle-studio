@@ -197,7 +197,7 @@ jobs:
             gh release create "$TAG" dist-artifacts/* \
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
-              --title "Webring Studio ${TAG} (Test Candidate)" \
+              --title "Circle Studio ${TAG} (Test Candidate)" \
               --notes-file release-notes.md \
               "${FLAGS[@]}"
           fi

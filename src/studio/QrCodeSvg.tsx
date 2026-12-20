@@ -347,7 +347,7 @@ export const WebringShareBlock: React.FC<{
             <div className="font-medium text-slate-200">Out-of-Band Capability Link</div>
             <div>
               Scan or paste into any DM, email, or forum post. Clicking or pasting this signed{' '}
-              <code className="text-indigo-300">webring://</code> URI opens it directly in Webring Studio.
+              <code className="text-indigo-300">webring://</code> URI opens it directly in Circle Studio.
             </div>
           </div>
         </div>

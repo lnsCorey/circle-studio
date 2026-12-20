@@ -1483,7 +1483,7 @@ describe('Private Key Encryption at Rest', () => {
       path.join(tempRoot, 'out')
     );
     expect(res.success).toBe(false);
-    expect(res.message).toContain('Open Webring Studio to publish');
+    expect(res.message).toContain('Open Circle Studio to publish');
     cliDb.close();
   });
 });
@@ -5826,7 +5826,7 @@ describe('Guided setup: GitHub sign-in, site creation, publish and live check', 
     ] as const) {
       const res = await mcp.executeToolCall(tool, args);
       expect(res.isError).toBe(true);
-      expect(res.content[0].text).toContain('Open Webring Studio');
+      expect(res.content[0].text).toContain('Open Circle Studio');
     }
 
     // With the app attached, the agent relays the code and the token goes straight to sealed storage

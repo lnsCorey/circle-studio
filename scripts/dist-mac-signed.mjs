@@ -28,7 +28,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const APP_NAME = 'Webring Studio';
+const APP_NAME = 'Circle Studio';
 const ID_PREFIX = 'Developer ID Application:';
 
 function fail(message) {

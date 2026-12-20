@@ -220,7 +220,7 @@ export function WorkspacesManagerSection(props: {
             Local to Studio
           </span>
           <p className="text-slate-400 leading-relaxed">
-            Workspaces are strictly local to Webring Studio. A persona can belong to 0, 1, or multiple
+            Workspaces are strictly local to Circle Studio. A persona can belong to 0, 1, or multiple
             Workspaces—and Workspace names, colors, and groupings are never exported to your website,{' '}
             <code>profile.json</code>, <code>did.json</code>, or peer feeds.
           </p>

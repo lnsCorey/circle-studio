@@ -2,7 +2,7 @@
 /**
  * When running from source on macOS, the Dock tooltip, the bold app menu name and Cmd+Tab come
  * from Electron's own app bundle (node_modules/electron/dist/Electron.app), which says "Electron".
- * This renames that bundle to "Webring Studio", gives it our icon, and re-signs it (ad-hoc, as it
+ * This renames that bundle to "Circle Studio", gives it our icon, and re-signs it (ad-hoc, as it
  * shipped), so the dev app looks like the real thing.
  *
  * It deliberately does NOT change the package name or call app.setName(): those decide the data
@@ -18,7 +18,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const APP_NAME = 'Webring Studio';
+const APP_NAME = 'Circle Studio';
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const LSREGISTER =
   '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister';
@@ -81,7 +81,7 @@ function main() {
   utimesSync(appBundle, now, now);
   if (existsSync(LSREGISTER)) run(LSREGISTER, ['-f', appBundle]);
 
-  console.log(`[brand-dev-electron] Dev app renamed to "${APP_NAME}" with the Webring Studio icon.`);
+  console.log(`[brand-dev-electron] Dev app renamed to "${APP_NAME}" with the Circle Studio icon.`);
 }
 
 try {

@@ -133,7 +133,7 @@ export function validateRecoveryPhrase(phrase: string): {
       valid: false,
       wordCount: words.length,
       normalized,
-      error: `Unrecognized word(s) in recovery phrase: ${unknown.slice(0, 4).join(', ')}. Recovery phrases must come from Webring Studio's 512-word generator (use "Generate & Rotate" rather than typing a custom quote or sentence).`,
+      error: `Unrecognized word(s) in recovery phrase: ${unknown.slice(0, 4).join(', ')}. Recovery phrases must come from Circle Studio's 512-word generator (use "Generate & Rotate" rather than typing a custom quote or sentence).`,
     };
   }
   return { valid: true, wordCount: words.length, normalized };

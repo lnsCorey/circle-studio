@@ -2,7 +2,7 @@
  * Interactive extras for the published page: a photo lightbox (with full screen where the browser
  * allows it), opening a post in a larger view
  * (linkable as #post-<id>, photos as #photo-<id>), sortable tables in text blocks, and a short
- * explanation before a webring:// link hands over to Webring Studio.
+ * explanation before a webring:// link hands over to Circle Studio.
  *
  * Plain DOM code with no library. The site generator embeds it with
  * `installPageEnhancements.toString()`, so it must stay self-contained: no imports and no outside
@@ -159,7 +159,7 @@ export function installPageEnhancements(ctx: any): { addItems: (items: any[]) =>
     return true;
   };
 
-  // Hand-off to Webring Studio: explain the step and offer web fallbacks before the browser's own
+  // Hand-off to Circle Studio: explain the step and offer web fallbacks before the browser's own
   // "open this application?" prompt, which pages can't change. "Don't ask again" skips this sheet.
   const HANDOFF_KEY = 'webring-studio-handoff';
   const askFirst = () => {
@@ -187,7 +187,7 @@ export function installPageEnhancements(ctx: any): { addItems: (items: any[]) =>
       : action === 'comment' ? 'Comment on' + quoted
       : action === 'friend' ? 'Add ' + esc(title || 'this site') + ' as a friend'
       : action === 'join-ring' ? 'Join the' + quoted + ' webring'
-      : 'Open in Webring Studio';
+      : 'Open in Circle Studio';
     const isWeb = /^https?:\/\//i.test(target);
     // A post or photo on this page: copy its page link (#post-…, #photo-…), not the JSON address
     const pageBase = /^https?:$/.test(location.protocol)
@@ -207,8 +207,8 @@ export function installPageEnhancements(ctx: any): { addItems: (items: any[]) =>
     dialog.innerHTML =
       '<div class="wr-sheet card-surface"><div class="wr-sheet-head"><h2>' + heading + '</h2>' +
       '<button type="button" class="wr-close" data-wr="close" aria-label="Close">✕</button></div>' +
-      '<p class="wr-sheet-note">This happens in <strong>Webring Studio</strong>, the free desktop app behind this site. Your browser will ask before opening it; choose <em>Always allow</em>, where offered, to skip that next time.</p>' +
-      '<a class="wr-go" data-wr-go href="' + esc(href) + '">Open in Webring Studio</a>' +
+      '<p class="wr-sheet-note">This happens in <strong>Circle Studio</strong>, the free desktop app behind this site. Your browser will ask before opening it; choose <em>Always allow</em>, where offered, to skip that next time.</p>' +
+      '<a class="wr-go" data-wr-go href="' + esc(href) + '">Open in Circle Studio</a>' +
       '<label class="wr-sheet-check"><input type="checkbox" data-wr-remember /> Don’t ask again on this site</label>' +
       (isWeb
         ? '<div class="wr-sheet-alt"><p>No app? ' + (action === 'join-ring' ? 'Copy the ring’s address:' : action === 'friend' ? 'Copy the site’s address:' : 'Copy the link:') + '</p>' +
@@ -217,7 +217,7 @@ export function installPageEnhancements(ctx: any): { addItems: (items: any[]) =>
           (typeof navigator.share === 'function' && action !== 'join-ring' ? '<button type="button" data-wr="share">Share…</button>' : '') +
           '</div></div>'
         : '') +
-      '<a class="wr-sheet-about" href="' + safeUrl(ctx.projectUrl) + '" target="_blank" rel="noopener noreferrer">What’s Webring Studio?</a></div>';
+      '<a class="wr-sheet-about" href="' + safeUrl(ctx.projectUrl) + '" target="_blank" rel="noopener noreferrer">What’s Circle Studio?</a></div>';
     show();
     return true;
   };

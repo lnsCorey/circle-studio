@@ -1,6 +1,6 @@
 # Webring Hubs
 
-How Webring Studio uses an optional Webring Hub (`webring-hub-php`, the PHP + MySQL edition) without giving up the static-site, local-first model in `CLAUDE.md`. Read [federation.md](federation.md) first. This document covers the rules, what exists today, hub extensions, the decisions behind it, and what's planned.
+How Circle Studio uses an optional Webring Hub (`webring-hub-php`, the PHP + MySQL edition) without giving up the static-site, local-first model in `CLAUDE.md`. Read [federation.md](federation.md) first. This document covers the rules, what exists today, hub extensions, the decisions behind it, and what's planned.
 
 Naming: this server was called a "Webring Directory" before it was renamed to Webring Hub, because extensions let it do more than search. In this document "hub" always means a Webring Hub. It is unrelated to a ring's *ring file* (`api/rings/<slug>.json`, its signed member list), which ring code still calls the ring's "hub" (`hubUrl`, `WebringHubDocument`, `publishWebringHub`).
 

@@ -10,7 +10,7 @@
 
 /**
  * Resolves a friend's stored `avatarUrl` against their `siteUrl` when it is a safe relative
- * `media/...` path (such as `media/profile/avatar-abc.png` published by Webring Studio).
+ * `media/...` path (such as `media/profile/avatar-abc.png` published by Circle Studio).
  * Leaves absolute URLs untouched so `safeAvatarUrl` still enforces https + same-origin.
  */
 export function resolveFriendAvatarUrl(

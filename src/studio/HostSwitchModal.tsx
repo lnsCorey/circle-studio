@@ -126,7 +126,7 @@ export const HostSwitchModal: React.FC<HostSwitchModalProps> = ({
               ? 'Deleting the old GitHub Pages site disables GitHub Pages on that repository while preserving your repo and commit history.'
               : previousMethod === 'relay'
                 ? 'Deleting the old Community Relay site sends a signed cleanup request removing your hosted files from the relay slot.'
-                : 'Deleting the old Web Host site removes only Webring Studio-managed files recorded in your publish ledger — unrelated files on your host are never touched.'}
+                : 'Deleting the old Web Host site removes only Circle Studio-managed files recorded in your publish ledger — unrelated files on your host are never touched.'}
           </p>
         </div>
 
