@@ -346,12 +346,12 @@ export const TaskFirstHelp: React.FC<TaskFirstHelpProps> = ({
         </div>
       </section>
 
-      {/* Shelf B: How Webring Works */}
+      {/* Shelf B: How Circle Studio Works */}
       <section aria-labelledby="help-how-it-works" className="space-y-3">
         <div className="flex items-center gap-2">
           <Lock className="w-5 h-5 text-indigo-400" />
           <h3 id="help-how-it-works" className="text-lg font-bold text-white">
-            How Webring Works
+            How Circle Studio Works
           </h3>
           <span className="text-xs text-slate-400">
             The “how” and “why” of personal, secure social media

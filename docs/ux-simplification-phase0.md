@@ -30,5 +30,5 @@
 ## 3. Task-First Help
 
 - **Shelf A — "How do I…?":** 10 everyday 3–6 step checklists in plain language.
-- **Shelf B — "How Webring Works":** 6 one-page lay explainers with *"Why it's built this way"* boxes.
+- **Shelf B — "How Circle Studio Works":** 6 one-page lay explainers with *"Why it's built this way"* boxes.
 - **Shelf C — "Advanced & Developer Guides":** Direct access to all 13 deep technical guides.
