@@ -2422,7 +2422,13 @@ export const App: React.FC = () => {
     setNewPersonaTagline('');
     setSelectedAlbumId('');
     setShowPersonaModal(false);
+    setSetupStatus(null);
     await refreshStudioData();
+    await refreshSetupStatus();
+    if (res?.created?.id) {
+      setupAutoOpened.current.add(res.created.id);
+    }
+    setShowSetupWizard(true);
     notify(
       `Created compartmentalized persona "${res.created.label}" (${res.created.did}) with its own SQLite DB and Ed25519 keypair!`
     );
