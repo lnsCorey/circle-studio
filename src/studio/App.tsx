@@ -11129,7 +11129,7 @@ export const App: React.FC = () => {
                       { id: 'addons', label: '4. Analytics & AdSense Add-Ons' },
                       { id: 'mcp-agents', label: '5. AI Agent (MCP) Guide' },
                       { id: 'privacy-faq', label: '6. Security & Privacy FAQ' },
-                      { id: 'webrings', label: '7. Webrings Guide' },
+                      { id: 'webrings', label: '7. Friends & Your Circle' },
                       { id: 'hubs', label: '8. Webring Hubs' },
                       { id: 'security-storage', label: '9. Secure Storage & Proxy' },
                       { id: 'safety-controls', label: '10. Safety Notices & Controls' },
@@ -11172,7 +11172,7 @@ export const App: React.FC = () => {
                     { id: 'addons', label: '4. Analytics & AdSense Add-Ons' },
                     { id: 'mcp-agents', label: '5. AI Agent (MCP) Guide' },
                     { id: 'privacy-faq', label: '6. Security & Privacy FAQ' },
-                    { id: 'webrings', label: '7. Webrings Guide' },
+                    { id: 'webrings', label: '7. Friends & Your Circle' },
                     { id: 'hubs', label: '8. Webring Hubs' },
                     { id: 'security-storage', label: '9. Secure Storage & Proxy' },
                     { id: 'safety-controls', label: '10. Safety Notices & Controls' },
@@ -12281,140 +12281,94 @@ git push -u origin main --force`}
                 </div>
               )}
 
-              {/* SECTION 7: WEBRINGS */}
+              {/* SECTION 7: FRIENDS & YOUR CIRCLE */}
               {helpSection === 'webrings' && (
                 <div className="space-y-6">
                   <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
                     <div className="border-b border-slate-800 pb-4">
-                      <h3 className="text-xl font-bold">Webrings: Joining, Hosting & Membership</h3>
+                      <h3 className="text-xl font-bold">Friends &amp; Your Circle</h3>
                       <p className="text-xs text-slate-400 mt-1">
-                        A webring is a circle of sites linked by <strong>← Prev</strong>,{' '}
-                        <strong>Next →</strong> and <strong>Random</strong>. Each ring has a{' '}
-                        <strong>maintainer</strong> who decides who's in it. Everything works with static
-                        files: the maintainer publishes a signed member list (the ring's{' '}
-                        <em>ring file</em>), and each member's site lists the rings it belongs to. You're a
-                        member when both agree.
+                        Circle Studio connects you directly to <strong>Friends</strong> whose static sites
+                        you follow, and lets you organize closer connections into <strong>Your Circle</strong>.
+                        Traditional <strong>← Prev / Random / Next →</strong> webrings are now an optional
+                        feature provided by <strong>Webring Hubs</strong> for public-facing sites that opt in.
                       </p>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                       <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-                        <h4 className="font-bold text-sm text-indigo-300">Joining a ring</h4>
+                        <h4 className="font-bold text-sm text-indigo-300">Adding Friends &amp; Direct Sync</h4>
                         <ol className="list-decimal list-inside space-y-1 text-slate-300">
-                          <li>Publish your site at least once (the maintainer checks it).</li>
+                          <li>Open <strong>People / Friends</strong> and paste a friend&apos;s site URL.</li>
                           <li>
-                            In <strong>Friends &amp; Webrings → Join a Webring</strong>, paste the ring's
-                            address (or click <strong>Join Ring</strong> on a member's site).
+                            Circle Studio fetches their <code>did.json</code> and signed{' '}
+                            <code>manifest.json</code>, pinning their Ed25519 public key locally.
                           </li>
                           <li>
-                            Studio verifies the ring and gives you a private, signed{' '}
-                            <strong>request link</strong>. Send it to the maintainer any way you like.
-                          </li>
-                          <li>
-                            Once they approve and publish, click <strong>Sync All</strong>. The ring
-                            becomes <strong>Member</strong>; publish to show its bar on your site.
+                            Click <strong>Sync All</strong> (or let Auto-Sync run) to pull their latest
+                            signed posts and albums directly into your local Neighborhood Feed.
                           </li>
                         </ol>
                         <p className="text-slate-400">
-                          Your request is never published, so nobody else can see that you applied or
-                          were declined. You can join as many rings as you like. Studio only
-                          publishes verified rings in <code>connections.json</code>, and unsigned or
-                          unverified ring files never overwrite your saved membership or neighbors.
+                          Everything is peer-to-peer over static files—no central server sits between you
+                          and your friends. You can mark any friend as <strong>Visible</strong>,{' '}
+                          <strong>Muted</strong>, or <strong>Blocked</strong> at any time.
                         </p>
                       </div>
 
                       <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-                        <h4 className="font-bold text-sm text-emerald-300">Hosting a ring</h4>
-                        <ol className="list-decimal list-inside space-y-1 text-slate-300">
-                          <li>
-                            In <strong>Rings You Host</strong>, create a ring and publish. Your site now
-                            has its signed ring file (<code>api/rings/&lt;name&gt;.json</code>) and a public
-                            directory page (<code>rings/&lt;name&gt;/</code>).
-                          </li>
-                          <li>Share the ring address (its directory page) with people who'd like to join.</li>
-                          <li>
-                            Paste each request link into <strong>Review a Join Request</strong>. Studio
-                            checks the applicant's signature; you choose Approve, Decline or Ban.
-                          </li>
-                          <li>Publish to make approvals and other changes live.</li>
-                        </ol>
-                        <p className="text-slate-400">
-                          You can host several rings, each separate from your friend list. Use{' '}
-                          <strong>I'm a member</strong> to include or leave out your own site.
-                        </p>
-                      </div>
-
-                      <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-                        <h4 className="font-bold text-sm text-amber-300">Leaving, removal &amp; bans</h4>
+                        <h4 className="font-bold text-sm text-emerald-300">Your Circle &amp; Friends-Only Posts</h4>
                         <ul className="list-disc list-inside space-y-1 text-slate-300">
                           <li>
-                            <strong>Leaving:</strong> remove the ring from your list and publish. The
-                            maintainer's next Sync All notices and removes you.
+                            <strong>Your Circle:</strong> highlight closer friends so their updates and
+                            profiles are always easy to reach without algorithmic ranking.
                           </li>
                           <li>
-                            <strong>Removed:</strong> the maintainer drops you from the ring file. Your next
-                            sync marks the ring <em>Removed</em> and its bar disappears at your next
-                            publish. You can ask to join again.
+                            <strong>Mutual Friends:</strong> when both you and a friend list each other,
+                            Circle Studio marks the connection <strong>↔ Mutual</strong>.
                           </li>
                           <li>
-                            <strong>Banned:</strong> like removal, but new requests from your site (or
-                            your key, even on a new domain) are declined. Bans are private to the
-                            maintainer.
-                          </li>
-                          <li>
-                            <strong>Hidden:</strong> a maintainer can keep a member in the ring but skip
-                            them in Prev / Next / Random.
-                          </li>
-                          <li>
-                            <strong>Closed ring:</strong> the maintainer closes it; members' bars go away
-                            after their next sync and publish.
+                            <strong>Encrypted Friends-Only Feed:</strong> posts marked{' '}
+                            <em>Friends Only</em> are end-to-end encrypted for your mutual friends&apos;
+                            keys before export and are never cross-posted publicly.
                           </li>
                         </ul>
                       </div>
 
                       <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-                        <h4 className="font-bold text-sm text-cyan-300">How links stay fresh</h4>
-                        <ul className="list-disc list-inside space-y-1 text-slate-300">
-                          <li>
-                            Prev and Next are written into your page when you publish, so they work
-                            without JavaScript.
-                          </li>
-                          <li>
-                            When a visitor clicks Prev, Next or Random, the page quickly re-reads the
-                            ring's file so removed or hidden sites are skipped. If that fails, it uses the
-                            saved link.
-                          </li>
-                          <li>
-                            Studio only trusts a ring file signed by its maintainer's key, served from the
-                            maintainer's own site, and never older than the last one it saw. A key
-                            change freezes the ring until you review it; it never removes anyone.
-                          </li>
-                          <li>
-                            New members get 14 days to publish the ring before a maintainer's sync treats
-                            them as having left.
-                          </li>
-                        </ul>
-                      </div>
-
-                      <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2 md:col-span-2">
                         <h4 className="font-bold text-sm text-amber-300">Letting people know you added them</h4>
                         <ul className="list-disc list-inside space-y-1 text-slate-300">
                           <li>
-                            Adding a friend sends nothing. To tell them, click <strong>Let them know</strong>{' '}
-                            on their card: Studio copies a private link signed with your key. Send it any way
-                            you like. Publish your site first, since they check the link against it.
+                            Adding a friend sends nothing automatically. To tell them, click{' '}
+                            <strong>Let them know</strong> on their card: Studio copies a private link
+                            signed with your key that you can send any way you like.
                           </li>
                           <li>
-                            When they open the link, their Studio checks it's for them, recent and really
-                            from your site, then shows you under <strong>Added you</strong> with{' '}
-                            <strong>Add back</strong>. Nothing is added automatically.
+                            When they open the link, their Studio verifies it against your published site
+                            and shows you under <strong>Added you</strong> with <strong>Add back</strong>.
                           </li>
                           <li>
-                            Studio also notices on its own when a friend's public friends list includes you
-                            (<strong>↔ Mutual</strong>), or when someone in a ring you share lists you.
-                            Private friends are never seen, and "Added you" is never published.
+                            Private friends are never published, and &ldquo;Added you&rdquo; notices stay
+                            strictly local.
                           </li>
                         </ul>
+                      </div>
+
+                      <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                        <h4 className="font-bold text-sm text-cyan-300">Hub Webrings (Optional)</h4>
+                        <p className="text-slate-300">
+                          Classic <strong>← Prev / Random / Next →</strong> webrings are now an optional
+                          feature of <strong>Webring Hubs</strong>. When you connect a persona to a
+                          Webring Hub and opt in, the Hub connects public-facing members together without
+                          requiring manual ring-file maintenance in Circle Studio.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setHelpSection('hubs')}
+                          className="text-cyan-300 hover:text-cyan-200 font-semibold underline"
+                        >
+                          Read 8. Webring Hubs →
+                        </button>
                       </div>
                     </div>
 
@@ -12424,7 +12378,7 @@ git push -u origin main --force`}
                         onClick={() => setActiveTab('friends')}
                         className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold"
                       >
-                        Open Friends &amp; Webrings →
+                        Open Friends &amp; Circle →
                       </button>
                     </div>
                   </div>
