@@ -6175,7 +6175,7 @@ describe('Webring Hubs (optional third-party index)', () => {
         .readdirSync(dir, { withFileTypes: true })
         .flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
     for (const file of walk(outDir)) {
-      if (/\.(json|html)$/.test(file)) expect(fs.readFileSync(file, 'utf8')).not.toContain('hub.example');
+      if (/\.(json|html)$/.test(file)) expect(fs.readFileSync(file, 'utf8')).not.toContain(HUB);
     }
   });
 
