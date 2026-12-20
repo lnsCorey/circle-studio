@@ -23,6 +23,7 @@ export interface SetupStatus {
   complete: boolean;
   dismissed: boolean;
   deployMethod?: SetupDeployMethod;
+  hubFeaturesEnabled?: boolean;
   githubLogin?: string;
   githubOwner?: string;
   githubRepo?: string;

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { copyToClipboard } from './clipboard';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -208,9 +209,12 @@ export function SetupWizard(props: {
   const [onboardingPhrase, setOnboardingPhrase] = useState<string | null>(null);
   const [copiedPhrase, setCopiedPhrase] = useState(false);
 
-  // Publishing mode (defaults to Relay — Easy)
+  // Publishing mode (defaults to GitHub Pages for standalone P2P installs)
   const [selectedMode, setSelectedMode] = useState<SetupDeployMethod>(
-    props.initialPublishSettings?.deployMethod || 'relay'
+    props.initialPublishSettings?.deployMethod || 'github'
+  );
+  const [showHubOption, setShowHubOption] = useState(
+    Boolean(props.initialPublishSettings?.deployMethod === 'relay' || props.initialPublishSettings?.relayUrl)
   );
 
   // Community Relay (Easy)
@@ -745,74 +749,102 @@ export function SetupWizard(props: {
                 </p>
               </div>
 
-              {/* 3-Mode Selector */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => handleChooseMode('relay')}
-                  className={`text-left p-3.5 rounded-2xl border transition space-y-1.5 ${
-                    selectedMode === 'relay'
-                      ? 'bg-emerald-500/10 border-emerald-400/70 ring-1 ring-emerald-400/30'
-                      : 'bg-slate-950 border-slate-800 hover:border-slate-700'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="font-bold text-xs text-white flex items-center gap-1.5">
-                      <Cloud className="w-4 h-4 text-emerald-400 shrink-0" /> Relay
-                    </span>
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">
-                      Easy
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-400 leading-snug">
-                    One-click zero-trust hosting on a Webring Hub. No GitHub or server setup needed.
-                  </p>
-                </button>
+              {/* Standalone-first Mode Selector (GitHub Pages + Personal Webhost; optional Hub Relay) */}
+              {(() => {
+                const hubVisible = showHubOption || Boolean(status?.hubFeaturesEnabled) || selectedMode === 'relay';
+                return (
+                  <div className="space-y-3">
+                    <div className={`grid grid-cols-1 ${hubVisible ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} gap-2.5`}>
+                      <button
+                        type="button"
+                        onClick={() => handleChooseMode('github')}
+                        className={`text-left p-3.5 rounded-2xl border transition space-y-1.5 ${
+                          selectedMode === 'github'
+                            ? 'bg-indigo-500/10 border-indigo-400/70 ring-1 ring-indigo-400/30'
+                            : 'bg-slate-950 border-slate-800 hover:border-slate-700'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="font-bold text-xs text-white flex items-center gap-1.5">
+                            <Globe className="w-4 h-4 text-indigo-400 shrink-0" /> GitHub Pages
+                          </span>
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300">
+                            Standalone
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-400 leading-snug">
+                          Free static hosting on your own GitHub account (<code>you.github.io</code>). No Hub needed.
+                        </p>
+                      </button>
 
-                <button
-                  type="button"
-                  onClick={() => handleChooseMode('github')}
-                  className={`text-left p-3.5 rounded-2xl border transition space-y-1.5 ${
-                    selectedMode === 'github'
-                      ? 'bg-indigo-500/10 border-indigo-400/70 ring-1 ring-indigo-400/30'
-                      : 'bg-slate-950 border-slate-800 hover:border-slate-700'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="font-bold text-xs text-white flex items-center gap-1.5">
-                      <Globe className="w-4 h-4 text-indigo-400 shrink-0" /> GitHub Pages
-                    </span>
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300">
-                      Intermediate
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-400 leading-snug">
-                    Free static hosting on your own GitHub account (<code>you.github.io</code>).
-                  </p>
-                </button>
+                      <button
+                        type="button"
+                        onClick={() => handleChooseMode('remote')}
+                        className={`text-left p-3.5 rounded-2xl border transition space-y-1.5 ${
+                          selectedMode === 'remote'
+                            ? 'bg-amber-500/10 border-amber-400/70 ring-1 ring-amber-400/30'
+                            : 'bg-slate-950 border-slate-800 hover:border-slate-700'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="font-bold text-xs text-white flex items-center gap-1.5">
+                            <Server className="w-4 h-4 text-amber-400 shrink-0" /> Personal Webhost
+                          </span>
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300">
+                            SFTP / FTP
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-400 leading-snug">
+                          Direct SFTP / FTP upload to your own web host and custom domain.
+                        </p>
+                      </button>
 
-                <button
-                  type="button"
-                  onClick={() => handleChooseMode('remote')}
-                  className={`text-left p-3.5 rounded-2xl border transition space-y-1.5 ${
-                    selectedMode === 'remote'
-                      ? 'bg-amber-500/10 border-amber-400/70 ring-1 ring-amber-400/30'
-                      : 'bg-slate-950 border-slate-800 hover:border-slate-700'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="font-bold text-xs text-white flex items-center gap-1.5">
-                      <Server className="w-4 h-4 text-amber-400 shrink-0" /> Personal Webhost
-                    </span>
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300">
-                      Advanced
-                    </span>
+                      {hubVisible && (
+                        <button
+                          type="button"
+                          onClick={() => handleChooseMode('relay')}
+                          className={`text-left p-3.5 rounded-2xl border transition space-y-1.5 ${
+                            selectedMode === 'relay'
+                              ? 'bg-emerald-500/10 border-emerald-400/70 ring-1 ring-emerald-400/30'
+                              : 'bg-slate-950 border-slate-800 hover:border-slate-700'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="font-bold text-xs text-white flex items-center gap-1.5">
+                              <Cloud className="w-4 h-4 text-emerald-400 shrink-0" /> Webring Hub Relay
+                            </span>
+                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">
+                              Hub
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-400 leading-snug">
+                            One-click zero-trust hosting on a Webring Hub. Unlocks Communities &amp; Mobile Companion.
+                          </p>
+                        </button>
+                      )}
+                    </div>
+
+                    {!hubVisible && (
+                      <div className="p-3 rounded-xl bg-slate-950/80 border border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="text-slate-400">
+                          <strong className="text-slate-200">Have a Webring Hub invite?</strong> Connect a Hub to unlock
+                          free Relay hosting, Communities, and the Mobile Companion PWA.
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowHubOption(true);
+                            handleChooseMode('relay');
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-semibold transition shrink-0"
+                        >
+                          Connect a Webring Hub
+                        </button>
+                      </div>
+                    )}
                   </div>
-                  <p className="text-[11px] text-slate-400 leading-snug">
-                    Direct SFTP / FTP upload to your own web host and custom domain.
-                  </p>
-                </button>
-              </div>
+                );
+              })()}
 
               {/* Mode 1: Community Relay (Easy — Default) */}
               {selectedMode === 'relay' && (
@@ -1088,7 +1120,7 @@ export function SetupWizard(props: {
                       type="button"
                       className={secondaryButton}
                       onClick={() => {
-                        void navigator.clipboard.writeText(login.userCode);
+                        void copyToClipboard(login.userCode);
                         setCopied(true);
                       }}
                     >

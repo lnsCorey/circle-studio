@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { copyToClipboard } from './clipboard';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -273,7 +274,7 @@ export const MobileCompanionPanel: React.FC<MobileCompanionPanelProps> = ({
             <button
               type="button"
               onClick={() => {
-                void navigator.clipboard?.writeText(activePairing.pairingUrl);
+                void copyToClipboard(activePairing.pairingUrl);
                 setStatusMsg('Copied private pairing link to clipboard (keep secret!).');
               }}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 border border-slate-700"

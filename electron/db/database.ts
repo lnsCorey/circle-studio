@@ -498,6 +498,8 @@ export interface PublishSettings {
   legacyDemoContentRemoved?: boolean;
   /** Active mutually-exclusive Deploy Site method ('github' | 'remote' | 'relay'). */
   deployMethod?: DeployMethod;
+  /** Per-persona opt-in for optional Webring Hub features (Communities, Relay, Mobile Companion, Hub Mailboxes). */
+  hubFeaturesEnabled?: boolean;
   /** Snapshot of the last remote/GitHub target actually published, for host-switch detection. */
   lastDeployedTarget?: LastDeployedTarget;
   // Snapshot bookkeeping: when the static site was last generated and what it contained
@@ -2569,6 +2571,19 @@ export class StudioDatabase {
       githubCustomDomain: '',
       ...storedPublish,
     };
+    if (typeof storedPublish.hubFeaturesEnabled !== 'boolean') {
+      const hasHubRows = Boolean(this.db.prepare('SELECT 1 FROM webring_hubs LIMIT 1').get());
+      const hasActiveMobile = Boolean(
+        this.db.prepare("SELECT 1 FROM paired_mobile_devices WHERE status = 'active' LIMIT 1").get()
+      );
+      publishSettings.hubFeaturesEnabled = Boolean(
+        publishSettings.deployMethod === 'relay' ||
+          (publishSettings.relayUrl && publishSettings.relayUrl.trim()) ||
+          publishSettings.commentProvider === 'webring-hub' ||
+          hasHubRows ||
+          hasActiveMobile
+      );
+    }
     // Credentials never leave the database in readable form; see getPublishCredentials()
     for (const field of SECRET_PUBLISH_FIELDS) {
       publishSettings[field] = storedPublish[field] ? STORED_SECRET_PLACEHOLDER : '';
@@ -4038,12 +4053,25 @@ export class StudioDatabase {
     const siteUrl = updates.siteUrl ? normalizeSiteUrl(updates.siteUrl) : current.siteUrl;
     const now = new Date().toISOString();
 
+    const storedPublish = this.readStoredPublishSettings();
     const mergedPublish: Record<string, unknown> = {
       ...current.publishSettings,
       ...(updates.publishSettings || {}),
     };
+    const incomingHubFlag = updates.publishSettings?.hubFeaturesEnabled;
+    if (incomingHubFlag === undefined) {
+      const enablingHubSurface = Boolean(
+        updates.publishSettings?.deployMethod === 'relay' ||
+          (typeof updates.publishSettings?.relayUrl === 'string' && updates.publishSettings.relayUrl.trim()) ||
+          updates.publishSettings?.commentProvider === 'webring-hub'
+      );
+      if (enablingHubSurface) {
+        mergedPublish.hubFeaturesEnabled = true;
+      } else if (typeof storedPublish.hubFeaturesEnabled !== 'boolean') {
+        delete mergedPublish.hubFeaturesEnabled;
+      }
+    }
     // current.publishSettings carries placeholders; store sealed values instead
-    const storedPublish = this.readStoredPublishSettings();
     for (const field of SECRET_PUBLISH_FIELDS) {
       const incoming = updates.publishSettings?.[field];
       if (incoming === undefined || incoming === STORED_SECRET_PLACEHOLDER) {
@@ -6318,6 +6346,28 @@ export class StudioDatabase {
         );
       }
     });
+    if (hubs.length > 0) {
+      this.enableHubFeaturesIfUnset();
+    }
+  }
+
+  private enableHubFeaturesIfUnset(): void {
+    const row = this.db.prepare('SELECT publish_settings_json FROM profile WHERE id = 1').get() as
+      | { publish_settings_json?: string }
+      | undefined;
+    if (!row) return;
+    let stored: Record<string, unknown> = {};
+    try {
+      stored = JSON.parse(String(row.publish_settings_json || '{}'));
+    } catch {
+      stored = {};
+    }
+    if (stored.hubFeaturesEnabled !== true) {
+      stored.hubFeaturesEnabled = true;
+      this.db
+        .prepare('UPDATE profile SET publish_settings_json = ? WHERE id = 1')
+        .run(JSON.stringify(stored));
+    }
   }
 
   public setWebringHubPingEnabled(url: string, enabled: boolean): WebringHubRecord {
@@ -8556,6 +8606,7 @@ export class StudioDatabase {
         now
       );
 
+    this.enableHubFeaturesIfUnset();
     return this.getPairedMobileDevice(deviceId)!;
   }
 

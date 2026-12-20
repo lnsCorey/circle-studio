@@ -58,17 +58,17 @@ function makeCtx(tmpDir: string): ActivePersonaContext {
 }
 
 describe('Multi-Mode Setup Wizard (Relay / GitHub Pages / Personal Web Host)', () => {
-  it('defaults brand-new personas to Community Relay (Easy) and tracks Relay progress', async () => {
+  it('defaults brand-new standalone personas to GitHub Pages (hubFeaturesEnabled=false) and unlocks Relay progress once configured', async () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'webring-setup-relay-'));
     tempDirs.push(tmpDir);
     const ctx = makeCtx(tmpDir);
 
     const initial = await getSetupStatus(ctx);
-    expect(initial.deployMethod).toBe('relay');
+    expect(initial.deployMethod).toBe('github');
+    expect(initial.hubFeaturesEnabled).toBe(false);
     expect(initial.nextStep).toBe('profile');
-    expect(initial.steps.find((s) => s.id === 'github')?.title).toBe('Community Relay');
 
-    // Save profile + claim relay slot
+    // Save profile + claim relay slot -> automatically unlocks hubFeaturesEnabled
     ctx.db.updateProfile({
       displayName: 'Alex',
       siteUrl: 'https://hub.example.com/alex',
@@ -80,6 +80,7 @@ describe('Multi-Mode Setup Wizard (Relay / GitHub Pages / Personal Web Host)', (
     });
     const afterClaim = await getSetupStatus(ctx);
     expect(afterClaim.deployMethod).toBe('relay');
+    expect(afterClaim.hubFeaturesEnabled).toBe(true);
     expect(afterClaim.steps.find((s) => s.id === 'profile')?.state).toBe('done');
     expect(afterClaim.steps.find((s) => s.id === 'github')?.state).toBe('done');
     expect(afterClaim.steps.find((s) => s.id === 'site')?.state).toBe('done');
@@ -212,6 +213,7 @@ describe('Multi-Mode Setup Wizard (Relay / GitHub Pages / Personal Web Host)', (
     expect(res.repo).toBe('pete-the-pm');
     expect(res.branch).toBe('gh-pages');
     expect(res.siteUrl).toBe('https://my-webring-org.github.io/pete-the-pm');
+    expect(ctx.db.getProfile().handle).toBe('pete-the-pm@my-webring-org.github.io');
     expect(calls[0]).toEqual({ owner: 'my-webring-org', repo: 'pete-the-pm', isOrg: true });
 
     // Existing non-empty repo requires confirmation
@@ -244,10 +246,25 @@ describe('Multi-Mode Setup Wizard (Relay / GitHub Pages / Personal Web Host)', (
     });
 
     const status = await getSetupStatus(ctx, { checkGitHub: false });
-    expect(status.deployMethod).toBe('relay');
+    expect(status.deployMethod).toBe('github');
+    expect(status.hubFeaturesEnabled).toBe(false);
     expect(status.steps.find((s) => s.id === 'profile')?.state).toBe('done');
     expect(status.steps.find((s) => s.id === 'github')?.state).toBe('todo');
     expect(status.nextStep).toBe('github');
+
+    // Connecting a Webring Hub automatically unlocks per-persona Hub features
+    ctx.db.saveWebringHubs([
+      {
+        url: 'https://hub.example.org',
+        title: 'Community Hub',
+        addedAt: new Date().toISOString(),
+        listMe: true,
+        state: 'listed',
+        pingEnabled: true,
+      },
+    ]);
+    const afterHub = await getSetupStatus(ctx, { checkGitHub: false });
+    expect(afterHub.hubFeaturesEnabled).toBe(true);
 
     ctx.db.close();
   });
@@ -276,6 +293,25 @@ describe('Multi-Mode Setup Wizard (Relay / GitHub Pages / Personal Web Host)', (
     expect(status.steps.find((s) => s.id === 'github')?.state).toBe('done');
     expect(status.nextStep).toBe('site');
 
+    ctx.db.close();
+  });
+
+  it('emits syntactically valid inline JavaScript in exported index.html', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'webring-site-js-'));
+    tempDirs.push(tmpDir);
+    const outDir = path.join(tmpDir, 'out');
+    const ctx = makeCtx(tmpDir);
+    ctx.db.updateProfile({
+      displayName: 'Player Number One',
+      siteUrl: 'https://lnscorey.github.io/player-number-one',
+    });
+    ctx.siteGenerator.generateToDirectory(outDir);
+    const html = fs.readFileSync(path.join(outDir, 'index.html'), 'utf8');
+    const scriptMatches = Array.from(html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi));
+    expect(scriptMatches.length).toBeGreaterThan(0);
+    for (const m of scriptMatches) {
+      expect(() => new Function(m[1])).not.toThrow();
+    }
     ctx.db.close();
   });
 });

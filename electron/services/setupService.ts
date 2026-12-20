@@ -117,6 +117,7 @@ export async function getSetupStatus(
   const profile = ctx.db.getProfile();
   const settings = profile.publishSettings;
   const setupState = ctx.db.getSetupState();
+  const hubFeaturesEnabled = Boolean(settings.hubFeaturesEnabled);
   const deployMethod: 'relay' | 'github' | 'remote' | 'local' =
     settings.deployMethod === 'relay' ||
     settings.deployMethod === 'github' ||
@@ -127,7 +128,9 @@ export async function getSetupStatus(
         ? 'github'
         : settings.host?.trim()
           ? 'remote'
-          : 'relay';
+          : settings.relayUrl?.trim() || hubFeaturesEnabled
+            ? 'relay'
+            : 'github';
   const steps: SetupStep[] = [];
   const add = (id: SetupStepId, state: SetupStepState, detail: string, titleOverride?: string) =>
     steps.push({ id, title: titleOverride || STEP_TITLES[id], state, detail });
@@ -272,6 +275,7 @@ export async function getSetupStatus(
     complete: !next,
     dismissed: Boolean(setupState.dismissedAt),
     deployMethod,
+    hubFeaturesEnabled,
     ...(githubLogin ? { githubLogin } : {}),
     ...(settings.githubOwner ? { githubOwner: settings.githubOwner } : {}),
     ...(settings.githubRepo ? { githubRepo: settings.githubRepo } : {}),
@@ -383,11 +387,15 @@ export async function configureGitHubSite(
   // A <login>.github.io repo is served from its default branch; other repos use gh-pages unless overridden
   const branch = requestedBranch || (isUserPagesRepo(owner, repo) ? result.defaultBranch : 'gh-pages');
 
-  // A handle still showing the placeholder address follows the new one
+  // A handle still showing the placeholder address follows the new site URL
+  // (for subpath project repos like https://owner.github.io/my-site, use my-site@owner.github.io so personas don't collide)
   const placeholderHandle = !profile.handle || profile.handle === new URL(PLACEHOLDER_SITE_URL).hostname;
+  const parsedSiteUrl = new URL(siteUrl);
+  const repoSlug = parsedSiteUrl.pathname.replace(/^\/+|\/+$/g, '');
+  const derivedHandle = repoSlug ? `${repoSlug}@${parsedSiteUrl.hostname}` : parsedSiteUrl.hostname;
   ctx.db.updateProfile({
     siteUrl,
-    ...(placeholderHandle ? { handle: new URL(siteUrl).hostname } : {}),
+    ...(placeholderHandle ? { handle: derivedHandle } : {}),
     publishSettings: { githubOwner: owner, githubRepo: repo, githubBranch: branch },
   });
   ctx.db.updateSetupState({ lastLiveCheck: undefined });

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { copyToClipboard } from './clipboard';
 import {
   AlbumDisplay,
   albumDisplay,
@@ -178,6 +179,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  ChevronUp,
   Code2,
   Compass,
   Copy,
@@ -213,6 +215,36 @@ import {
   Users,
   Send,
 } from 'lucide-react';
+
+type DeployMethodId = 'github' | 'remote' | 'relay';
+
+const DEFAULT_DEPLOY_METHOD_ORDER: DeployMethodId[] = ['github', 'remote', 'relay'];
+const DEPLOY_METHOD_ORDER_STORAGE_KEY = 'webring-studio:hosting-option-order';
+
+function loadDeployMethodOrder(): DeployMethodId[] {
+  try {
+    const raw = window.localStorage.getItem(DEPLOY_METHOD_ORDER_STORAGE_KEY);
+    if (!raw) return DEFAULT_DEPLOY_METHOD_ORDER;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return DEFAULT_DEPLOY_METHOD_ORDER;
+    const valid = parsed.filter(
+      (id): id is DeployMethodId => id === 'github' || id === 'remote' || id === 'relay'
+    );
+    const deduped = Array.from(new Set(valid));
+    for (const fallback of DEFAULT_DEPLOY_METHOD_ORDER) {
+      if (!deduped.includes(fallback)) deduped.push(fallback);
+    }
+    return deduped;
+  } catch {
+    return DEFAULT_DEPLOY_METHOD_ORDER;
+  }
+}
+
+function deployMethodDisplayName(method: DeployMethodId): string {
+  if (method === 'github') return 'Via GitHub Pages';
+  if (method === 'remote') return 'Via Web Host';
+  return 'Via Community Relay';
+}
 
 interface PublishSettingsState {
   exportPath: string;
@@ -265,6 +297,7 @@ interface PublishSettingsState {
   fallbackRelayHandle?: string;
   fallbackRelayInviteCode?: string;
   deployMethod?: 'github' | 'remote' | 'relay' | 'local';
+  hubFeaturesEnabled?: boolean;
   lastDeployedTarget?: {
     method: 'github' | 'remote' | 'relay' | 'local';
     siteUrl: string;
@@ -3298,7 +3331,7 @@ export const App: React.FC = () => {
     try {
       const link = await window.studioApi.createFriendNotice(friend.siteUrl);
       setFriendNoticeLinks((prev) => ({ ...prev, [friend.siteUrl]: link }));
-      await navigator.clipboard.writeText(link);
+      await copyToClipboard(link);
       notify(
         `Link copied. Send it to ${friend.displayName} by email or message; when they open it, Studio checks it was signed by your site.`
       );
@@ -3671,6 +3704,53 @@ export const App: React.FC = () => {
         : publishSettings.host?.trim() && !(publishSettings.githubOwner?.trim() || publishSettings.githubRepo?.trim())
           ? 'remote'
           : 'github';
+
+  const hubFeaturesEnabled = Boolean(publishSettings.hubFeaturesEnabled);
+  const [deployMethodOrder, setDeployMethodOrder] = useState<DeployMethodId[]>(loadDeployMethodOrder);
+
+  const visibleDeployMethods: DeployMethodId[] = [
+    activeDeployMethod,
+    ...deployMethodOrder.filter(
+      (m) => m !== activeDeployMethod && (m !== 'relay' || hubFeaturesEnabled)
+    ),
+  ];
+
+  const moveDeployMethod = (method: DeployMethodId, direction: 'up' | 'down') => {
+    if (method === activeDeployMethod) return;
+    const inactiveVisible = visibleDeployMethods.filter((m) => m !== activeDeployMethod);
+    const pos = inactiveVisible.indexOf(method);
+    if (pos === -1) return;
+    const targetPos = direction === 'up' ? pos - 1 : pos + 1;
+    if (targetPos < 0 || targetPos >= inactiveVisible.length) return;
+    const swapWith = inactiveVisible[targetPos];
+    setDeployMethodOrder((prev) => {
+      const next = [...prev];
+      const i = next.indexOf(method);
+      const j = next.indexOf(swapWith);
+      if (i === -1 || j === -1) return prev;
+      [next[i], next[j]] = [next[j], next[i]];
+      try {
+        window.localStorage.setItem(DEPLOY_METHOD_ORDER_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage quota / private mode errors
+      }
+      return next;
+    });
+  };
+
+  const handleToggleHubFeatures = async (enabled: boolean) => {
+    const next = { ...publishSettings, hubFeaturesEnabled: enabled };
+    setPublishSettings(next);
+    await saveProfile({ publishSettings: next });
+    if (!enabled && activeTab === 'communities') {
+      setActiveTab(uiMode === 'simple' ? 'feed' : 'dashboard');
+    }
+    notify(
+      enabled
+        ? 'Webring Hub features enabled for this persona (Communities, Relay Hosting, and Mobile Companion unlocked).'
+        : 'Webring Hub features hidden for this persona. Studio is now in clean Standalone P2P mode.'
+    );
+  };
 
   const handleSelectDeployMethod = async (method: 'github' | 'remote' | 'relay') => {
     const nextSettings: PublishSettingsState = { ...publishSettings, deployMethod: method };
@@ -4269,12 +4349,16 @@ export const App: React.FC = () => {
       badge: allFriends.length,
       alert: friendNotices.length ? `${friendNotices.length} added you` : undefined,
     },
-    {
-      id: 'communities',
-      label: 'Communities',
-      icon: <Globe className="w-4 h-4 shrink-0" />,
-      badge: webringHubs.length,
-    },
+    ...(hubFeaturesEnabled
+      ? [
+          {
+            id: 'communities' as const,
+            label: 'Communities',
+            icon: <Globe className="w-4 h-4 shrink-0" />,
+            badge: webringHubs.length,
+          },
+        ]
+      : []),
     {
       id: 'memory',
       label: 'Memory & Notes',
@@ -4618,12 +4702,13 @@ export const App: React.FC = () => {
                   badge: allFriends.length,
                   alert: friendNotices.length ? `${friendNotices.length} added you` : undefined,
                 })}
-                {renderNavButton({
-                  id: 'communities',
-                  label: 'Communities',
-                  icon: <Globe className="w-4 h-4 shrink-0" />,
-                  badge: webringHubs.length,
-                })}
+                {hubFeaturesEnabled &&
+                  renderNavButton({
+                    id: 'communities',
+                    label: 'Communities',
+                    icon: <Globe className="w-4 h-4 shrink-0" />,
+                    badge: webringHubs.length,
+                  })}
               </div>
 
               <div className="pt-2 border-t border-slate-800/80 space-y-0.5">
@@ -5220,6 +5305,23 @@ export const App: React.FC = () => {
                     />
                   </div>
 
+                  <div>
+                    <label htmlFor="profile-handle" className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                      Handle
+                    </label>
+                    <input
+                      id="profile-handle"
+                      type="text"
+                      value={handle}
+                      onChange={(e) => setHandle(e.target.value.replace(/^@+/, ''))}
+                      placeholder="username@yourdomain.com"
+                      className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm font-mono focus:border-indigo-500 focus:outline-none"
+                    />
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      Shown as @{handle || 'handle'} on your public profile.
+                    </p>
+                  </div>
+
                   <div className="text-xs text-slate-400 self-end pb-2">
                     Theme, colours and page layout are in{' '}
                     <button type="button" onClick={() => setActiveTab('preview')} className="text-indigo-300 hover:underline">
@@ -5431,7 +5533,7 @@ export const App: React.FC = () => {
                   </button>
                 </div>
               </form>
-              {window.studioApi?.listPairedMobileDevices && (
+              {hubFeaturesEnabled && window.studioApi?.listPairedMobileDevices && (
                 <MobileCompanionPanel
                   activePersonaId={activePersonaId}
                   knownHubUrls={webringHubs.map((h) => h.url)}
@@ -6292,7 +6394,7 @@ export const App: React.FC = () => {
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      navigator.clipboard.writeText(
+                                      void copyToClipboard(
                                         `webring://ring-request?token=${encodeURIComponent(ring.requestToken!)}`
                                       );
                                       notify('Copied request link.');
@@ -6477,7 +6579,7 @@ export const App: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => {
-                            navigator.clipboard.writeText(ring.directoryUrl);
+                            void copyToClipboard(ring.directoryUrl);
                             notify('Copied the ring page link. Anyone can visit it, and Studio users can join from it.');
                           }}
                           className="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold flex items-center gap-1"
@@ -6487,7 +6589,7 @@ export const App: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => {
-                            navigator.clipboard.writeText(ring.hubUrl);
+                            void copyToClipboard(ring.hubUrl);
                             notify('Copied the ring file address (the signed member list members sync).');
                           }}
                           className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center gap-1"
@@ -8333,7 +8435,7 @@ export const App: React.FC = () => {
                         { id: 'deploy', label: 'Put Changes Online' },
                         { id: 'schedule', label: 'Auto-Publish' },
                         { id: 'hubs', label: 'Communities', badge: webringHubs.length },
-                        { id: 'deploy-site', label: 'Hosting Setup' },
+                        { id: 'deploy-site', label: 'Publish & Host Setup' },
                         { id: 'comments', label: 'Comments & Threads' },
                       ]
                     : [
@@ -8955,7 +9057,7 @@ export const App: React.FC = () => {
                       with conflicting <code className="text-slate-100">did:web</code> identities.
                     </span>
                     <span className="px-2.5 py-1 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-200 font-semibold shrink-0">
-                      Active: {activeDeployMethod === 'github' ? 'Via GitHub Pages' : 'Via Web Host'}
+                      Active (Pinned Top): {deployMethodDisplayName(activeDeployMethod)}
                     </span>
                   </div>
 
@@ -8966,10 +9068,8 @@ export const App: React.FC = () => {
                         <div>
                           <p className="font-semibold">
                             Switched from{' '}
-                            {publishSettings.lastDeployedTarget.method === 'github'
-                              ? 'Via GitHub Pages'
-                              : 'Via Web Host'}{' '}
-                            to {activeDeployMethod === 'github' ? 'Via GitHub Pages' : 'Via Web Host'}
+                            {deployMethodDisplayName(publishSettings.lastDeployedTarget.method)}{' '}
+                            to {deployMethodDisplayName(activeDeployMethod)}
                           </p>
                           <p className="text-amber-100/85 mt-0.5">
                             Background auto-publish is held until you complete your first manual deploy
@@ -8981,8 +9081,46 @@ export const App: React.FC = () => {
                       </div>
                     )}
 
-                  {/* Panel 1: Via GitHub Pages (Default) */}
+                  {visibleDeployMethods.map((method, idx) => {
+                    const isFirstInactive = idx === 1;
+                    const isLastInactive = idx === visibleDeployMethods.length - 1;
+                    const reorderControls =
+                      method === activeDeployMethod ? (
+                        <span
+                          className="text-[11px] px-2 py-1 rounded-lg bg-indigo-500/15 border border-indigo-500/30 text-indigo-200 font-medium"
+                          title="The enabled hosting option is always pinned at the top for quick access."
+                        >
+                          Pinned Top
+                        </span>
+                      ) : visibleDeployMethods.length > 2 ? (
+                        <div className="inline-flex items-center rounded-lg border border-slate-700 bg-slate-950 overflow-hidden">
+                          <button
+                            type="button"
+                            disabled={isFirstInactive}
+                            onClick={() => moveDeployMethod(method, 'up')}
+                            aria-label={`Move ${deployMethodDisplayName(method)} up`}
+                            title="Move up"
+                            className="p-1.5 text-slate-300 hover:bg-slate-800 hover:text-white disabled:opacity-30 disabled:pointer-events-none transition"
+                          >
+                            <ChevronUp className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isLastInactive}
+                            onClick={() => moveDeployMethod(method, 'down')}
+                            aria-label={`Move ${deployMethodDisplayName(method)} down`}
+                            title="Move down"
+                            className="p-1.5 text-slate-300 hover:bg-slate-800 hover:text-white border-l border-slate-800 disabled:opacity-30 disabled:pointer-events-none transition"
+                          >
+                            <ChevronDown className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ) : null;
+
+                    if (method === 'github') {
+                      return (
                   <form
+                    key="github"
                     onSubmit={handlePublishGithub}
                     className={`bg-slate-900 rounded-2xl p-6 space-y-4 transition border ${
                       activeDeployMethod === 'github'
@@ -9012,6 +9150,7 @@ export const App: React.FC = () => {
                         </p>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
+                        {reorderControls}
                         {(publishSettings.githubOwner || publishSettings.githubRepo) && (
                           <span className="text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-medium flex items-center gap-1.5">
                             <CheckCircle2 className="w-3.5 h-3.5" />
@@ -9171,9 +9310,13 @@ export const App: React.FC = () => {
                       )}
                     </div>
                   </form>
+                      );
+                    }
 
-                  {/* Panel 2: Via Web Host (SFTP / FTP) */}
+                    if (method === 'remote') {
+                      return (
                   <form
+                    key="remote"
                     onSubmit={handlePublishRemote}
                     className={`bg-slate-900 rounded-2xl p-6 space-y-4 transition border ${
                       activeDeployMethod === 'remote'
@@ -9193,6 +9336,7 @@ export const App: React.FC = () => {
                         </p>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
+                        {reorderControls}
                         {(publishSettings.host || publishSettings.username || publishSettings.password) && (
                           <span className="text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-medium flex items-center gap-1.5">
                             <CheckCircle2 className="w-3.5 h-3.5" />
@@ -9360,9 +9504,12 @@ export const App: React.FC = () => {
                       )}
                     </div>
                   </form>
+                      );
+                    }
 
-                  {/* Panel 3: Via Community Relay (Zero-Trust One-Click Static Hosting) */}
+                    return (
                   <form
+                    key="relay"
                     onSubmit={handlePublishRelay}
                     className={`bg-slate-900 rounded-2xl p-6 space-y-4 transition border ${
                       activeDeployMethod === 'relay'
@@ -9386,22 +9533,25 @@ export const App: React.FC = () => {
                           can migrate to GitHub Pages or your own host anytime.
                         </p>
                       </div>
-                      <label
-                        className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer select-none transition ${
-                          activeDeployMethod === 'relay'
-                            ? 'bg-indigo-600/20 border-indigo-400 text-indigo-200'
-                            : 'bg-slate-950 border-slate-700 text-slate-300 hover:border-slate-500'
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="deploy-site-method"
-                          checked={activeDeployMethod === 'relay'}
-                          onChange={() => void handleSelectDeployMethod('relay')}
-                          className="accent-indigo-500"
-                        />
-                        Enable
-                      </label>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {reorderControls}
+                        <label
+                          className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer select-none transition ${
+                            activeDeployMethod === 'relay'
+                              ? 'bg-indigo-600/20 border-indigo-400 text-indigo-200'
+                              : 'bg-slate-950 border-slate-700 text-slate-300 hover:border-slate-500'
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="deploy-site-method"
+                            checked={activeDeployMethod === 'relay'}
+                            onChange={() => void handleSelectDeployMethod('relay')}
+                            className="accent-indigo-500"
+                          />
+                          Enable
+                        </label>
+                      </div>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -9584,6 +9734,8 @@ export const App: React.FC = () => {
                       </button>
                     </div>
                   </form>
+                    );
+                  })}
                 </div>
               )}
 
@@ -10272,7 +10424,7 @@ export const App: React.FC = () => {
                           null,
                           2
                         );
-                        navigator.clipboard.writeText(snippet);
+                        void copyToClipboard(snippet);
                         notify('Copied STDIO mcpServers JSON configuration to clipboard!');
                       }}
                       className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5"
@@ -10708,15 +10860,43 @@ export const App: React.FC = () => {
 
           {/* TAB: SETTINGS -> STUDIO THEMES */}
           {activeTab === 'studio-themes' && (
-            <StudioThemesView
-              selection={studioThemeSelection}
-              activeTheme={activeStudioTheme}
-              customThemes={customStudioThemes}
-              onSelectTheme={handleSelectStudioTheme}
-              onLivePreviewTheme={setLiveStudioThemeOverride}
-              onSaveCustomTheme={handleSaveCustomStudioTheme}
-              onDeleteCustomTheme={handleDeleteCustomStudioTheme}
-            />
+            <div className="space-y-6">
+              <section
+                aria-labelledby="hub-features-toggle-heading"
+                className="max-w-5xl mx-auto p-5 rounded-2xl bg-slate-900/90 border border-slate-800 flex flex-wrap items-center justify-between gap-4"
+              >
+                <div className="space-y-1 max-w-2xl">
+                  <h2 id="hub-features-toggle-heading" className="text-base font-bold text-slate-100 flex items-center gap-2">
+                    <Globe className="w-4 h-4 text-emerald-400" />
+                    Webring Hub Features (Optional — This Persona)
+                  </h2>
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    Webring Studio works 100% standalone with GitHub Pages or your own web host. Turn this on if you have
+                    access to a <strong>Webring Hub</strong> to unlock <strong>Communities</strong>,{' '}
+                    <strong>Community Relay hosting</strong>, and the <strong>Mobile Companion PWA</strong>. Connecting a Hub
+                    also unlocks these automatically.
+                  </p>
+                </div>
+                <label className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-semibold text-slate-100 cursor-pointer select-none shrink-0">
+                  <input
+                    type="checkbox"
+                    checked={hubFeaturesEnabled}
+                    onChange={(e) => void handleToggleHubFeatures(e.target.checked)}
+                    className="accent-emerald-500 w-4 h-4"
+                  />
+                  <span>{hubFeaturesEnabled ? 'Hub Features Enabled' : 'Enable Hub Features'}</span>
+                </label>
+              </section>
+              <StudioThemesView
+                selection={studioThemeSelection}
+                activeTheme={activeStudioTheme}
+                customThemes={customStudioThemes}
+                onSelectTheme={handleSelectStudioTheme}
+                onLivePreviewTheme={setLiveStudioThemeOverride}
+                onSaveCustomTheme={handleSaveCustomStudioTheme}
+                onDeleteCustomTheme={handleDeleteCustomStudioTheme}
+              />
+            </div>
           )}
 
           {/* TAB 12: SETTINGS -> ADVANCED */}
@@ -11489,7 +11669,7 @@ git push -u origin main --force`}
                         <button
                           type="button"
                           onClick={() => {
-                            navigator.clipboard.writeText(
+                            void copyToClipboard(
                               `cd "path/to/exported-profile-site"\ngit init\ngit branch -M main\ngit add -A\ngit commit -m "Publish signed Webring Studio profile"\ngit remote add origin https://github.com/<your-github-username>/<your-github-username>.github.io.git\ngit push -u origin main --force`
                             );
                             notify('Copied GitHub Pages git commands to clipboard!');
