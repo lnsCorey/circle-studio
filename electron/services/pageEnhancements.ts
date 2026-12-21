@@ -141,6 +141,27 @@ export function installPageEnhancements(ctx: any): { addItems: (items: any[]) =>
     return true;
   };
 
+  const showImage = (src: string, label: string, altText?: string) => {
+    const safe = safeUrl(src);
+    if (!safe || safe === '#') return false;
+    current = null;
+    const title = label || ctx.profile.displayName || 'Image';
+    dialog.setAttribute('aria-label', title);
+    const full = fullscreenLightbox();
+    const content =
+      bar(esc(title), canFullscreen ? fullscreenButton(!!full) : '') +
+      '<div class="wr-stage">' +
+      '<img src="' + safe + '" alt="' + esc(altText || title) + '"' + (canFullscreen ? ' title="Double-click for full screen"' : '') + ' />' +
+      '</div><div class="wr-caption">' +
+      '<div class="wr-actions">' +
+      '<a href="' + safe + '" target="_blank" rel="noopener noreferrer" data-wr-full-size>Open full size</a>' +
+      '</div></div>';
+    if (full) full.innerHTML = content;
+    else dialog.innerHTML = '<div class="wr-lightbox">' + content + '</div>';
+    show();
+    return true;
+  };
+
   const showPost = (itemId: string) => {
     const item = itemIndex[itemId];
     if (!item) return false;
@@ -245,7 +266,13 @@ export function installPageEnhancements(ctx: any): { addItems: (items: any[]) =>
     if (!target) return;
     const opened = target.hasAttribute('data-open-post')
       ? showPost(target.getAttribute('data-open-post'))
-      : showPhoto(target.getAttribute('data-photo-id'));
+      : target.hasAttribute('data-photo-id')
+        ? showPhoto(target.getAttribute('data-photo-id'))
+        : showImage(
+            target.getAttribute('data-lightbox-src') || target.getAttribute('href') || '',
+            target.getAttribute('data-lightbox-title') || target.getAttribute('aria-label') || '',
+            target.getAttribute('data-lightbox-alt') || ''
+          );
     if (opened) {
       ev.preventDefault();
       opener = target;
