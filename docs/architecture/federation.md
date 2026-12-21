@@ -1,6 +1,6 @@
 # Federation architecture
 
-How Webring Studio exchanges data with other sites today, where the boundaries are, and what has to change before peer-to-peer sync, CRDTs or ActivityPub can be added.
+How Circle Studio exchanges data with other sites today, where the boundaries are, and what has to change before peer-to-peer sync, CRDTs or ActivityPub can be added.
 
 ## Current model
 

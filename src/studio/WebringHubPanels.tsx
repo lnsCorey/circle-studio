@@ -966,7 +966,7 @@ export function HubAuthApprovalModal(props: {
 
         <p className="text-xs text-slate-300 leading-relaxed">
           A browser session is asking to sign in to the Webring Hub below using your persona&apos;s
-          Ed25519 key. Your private key never leaves Webring Studio.
+          Ed25519 key. Your private key never leaves Circle Studio.
         </p>
 
         <div className="rounded-xl bg-slate-950 border border-slate-800 p-3 space-y-1.5 text-xs">

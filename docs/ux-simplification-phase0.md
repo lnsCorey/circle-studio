@@ -1,4 +1,4 @@
-# Phase 0: Webring Studio UX Simplification Spec
+# Phase 0: Circle Studio UX Simplification Spec
 
 **Target Audiences**
 - **Simple Mode (Default):** Creators, freelancers, and everyday non-developer users looking to augment algorithm-driven platforms (Facebook, Instagram) with a personal, user-owned social space.
@@ -30,5 +30,5 @@
 ## 3. Task-First Help
 
 - **Shelf A — "How do I…?":** 10 everyday 3–6 step checklists in plain language.
-- **Shelf B — "How Webring Works":** 6 one-page lay explainers with *"Why it's built this way"* boxes.
+- **Shelf B — "How Circle Studio Works":** 6 one-page lay explainers with *"Why it's built this way"* boxes.
 - **Shelf C — "Advanced & Developer Guides":** Direct access to all 13 deep technical guides.

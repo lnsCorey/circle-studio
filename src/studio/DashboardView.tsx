@@ -422,7 +422,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         {liveAnnouncement}
       </div>
 
-      {/* Centered faded Webring Studio Logo Watermark (strictly decorative) */}
+      {/* Centered faded Circle Studio Logo Watermark (strictly decorative) */}
       <div
         aria-hidden="true"
         className="pointer-events-none select-none fixed inset-0 flex items-center justify-center overflow-hidden -z-10"

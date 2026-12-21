@@ -133,7 +133,7 @@ const rows = items.map((item) => {
 });
 
 const md = [
-  'A static index generated locally from my Webring Studio library.',
+  'A static index generated locally from my Circle Studio library.',
   '',
   '| Title | Rating | Tags |',
   '| --- | --- | --- |',

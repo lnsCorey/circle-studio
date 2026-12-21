@@ -1,6 +1,6 @@
-# To Do plan: Webring Studio and Webring Hub
+# To Do plan: Circle Studio and Webring Hub
 
-*Written 2026-11-14. Covers both Webring Studio ([`webring-studio`](https://github.com/lnsCorey/webring-studio)) and the hub server ([`webring-hub-php`](https://github.com/lnsCorey/webring-hub-php)).*
+*Written 2026-11-14. Covers both Circle Studio ([`webring-studio`](https://github.com/lnsCorey/webring-studio)) and the hub server ([`webring-hub-php`](https://github.com/lnsCorey/webring-hub-php)).*
 
 This lists every open item from the Webring Hub work, ranked by **value added**: how much each one protects users, unblocks other work or improves the product, weighed against its effort and risk. Each item has its goal, steps, the files involved and how to check it's done.
 

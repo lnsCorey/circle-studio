@@ -640,7 +640,7 @@ export class PersonaManager {
         );
       }
       if (this.registry.personas.length - exclusiveMembers.length < 1) {
-        throw new Error('Cannot delete all remaining personas in Webring Studio.');
+        throw new Error('Cannot delete all remaining personas in Circle Studio.');
       }
       for (const member of exclusiveMembers) {
         this.deletePersona(member.id);

@@ -1446,7 +1446,7 @@ ${TEMPLATE_CSS}${appearance.interactions === 'off' ? '' : ENHANCEMENTS_CSS}
           el.innerHTML = '';
           el.appendChild(script);
         } else {
-          el.innerHTML = '<p class="text-xs opacity-75">Configure your GitHub repository in Webring Studio Publish Settings to enable live Giscus / Utterances threads.</p>';
+          el.innerHTML = '<p class="text-xs opacity-75">Configure your GitHub repository in Circle Studio Publish Settings to enable live Giscus / Utterances threads.</p>';
         }
       };
 
@@ -2026,7 +2026,7 @@ ${AVATAR_PAGE_SCRIPT}
         }, 60000);
       }
 
-      // A post's own shareable page: full article, social share bar, and subtle Webring Studio footer
+      // A post's own shareable page: full article, social share bar, and subtle Circle Studio footer
       function renderPostPage(item) {
         const back = '<a href="./" class="text-sm underline opacity-80 hover:opacity-100">← Back to ' + esc(profile.displayName) + '\\'s page</a>';
         if (!item) return '<div class="mb-8">' + back + '</div>' + emptyNote('This post is no longer available.');
@@ -2066,7 +2066,7 @@ ${AVATAR_PAGE_SCRIPT}
         const ctaFooter =
           '<footer class="mt-8 pt-4 border-t border-white/10 text-center text-xs opacity-75">' +
             'Shared from <a href="./" class="underline hover:opacity-100">' + esc(profile.displayName) + '\\'s Webring</a>: ' +
-            '<a href="https://studio.lines2code.com" target="_blank" rel="noopener noreferrer" class="underline font-semibold hover:opacity-100">Get Webring Studio</a>' +
+            '<a href="https://studio.lines2code.com" target="_blank" rel="noopener noreferrer" class="underline font-semibold hover:opacity-100">Get Circle Studio</a>' +
           '</footer>';
         return '<div class="max-w-3xl mx-auto">' +
           '<nav aria-label="Breadcrumb" class="mb-5 flex items-center justify-between gap-4">' +
@@ -2159,10 +2159,10 @@ ${AVATAR_PAGE_SCRIPT}
         root.innerHTML = \`
         \${webringBars}
         <div class="card-surface rounded-2xl overflow-hidden mb-8 shadow-xl">
-          \${profile.bannerUrl ? \`<div class="profile-banner h-44 sm:h-60 w-full overflow-hidden bg-slate-800"><img src="\${safeUrl(profile.bannerUrl)}" class="w-full h-full object-cover" /></div>\` : ''}
+          \${profile.bannerUrl ? \`<div class="profile-banner h-44 sm:h-60 w-full overflow-hidden bg-slate-800"><a href="\${safeUrl(profile.bannerUrl)}" target="_blank" rel="noopener noreferrer" data-lightbox data-lightbox-title="\${esc(profile.displayName)} — Banner Image" aria-label="View \${esc(profile.displayName)} banner image" class="block w-full h-full"><img src="\${safeUrl(profile.bannerUrl)}" alt="\${esc(profile.displayName)} banner" class="w-full h-full object-cover" /></a></div>\` : ''}
           <div class="p-5 sm:p-8 flex flex-col sm:flex-row sm:items-end justify-between gap-5 \${stackHasBannerAndAvatar ? '-mt-14 sm:-mt-16' : ''}">
             <div class="flex flex-col sm:flex-row sm:items-end gap-4 sm:gap-5 min-w-0">
-              \${profile.avatarUrl ? \`<img src="\${safeUrl(profile.avatarUrl)}" class="profile-avatar w-24 h-24 sm:w-28 sm:h-28 rounded-2xl object-cover border-4 border-slate-900 shadow-lg bg-slate-800 shrink-0" />\` : ''}
+              \${profile.avatarUrl ? \`<a href="\${safeUrl(profile.avatarUrl)}" target="_blank" rel="noopener noreferrer" data-lightbox data-lightbox-title="\${esc(profile.displayName)} — Profile Photo" aria-label="View \${esc(profile.displayName)} profile photo" class="inline-block shrink-0 leading-none"><img src="\${safeUrl(profile.avatarUrl)}" alt="\${esc(profile.displayName)}" class="profile-avatar w-24 h-24 sm:w-28 sm:h-28 rounded-2xl object-cover border-4 border-slate-900 shadow-lg bg-slate-800 shrink-0" /></a>\` : ''}
               <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-2">
                   \${webringLogoUrl ? \`<img class="wr-site-logo" src="\${esc(webringLogoUrl)}" alt="Webring" title="Webring Social Media Site" />\` : ''}
@@ -2626,7 +2626,7 @@ function embedJson(value: unknown): string {
   return JSON.stringify(value).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
 }
 
-/** Where "What's Webring Studio?" on a published page points. */
+/** Where "What's Circle Studio?" on a published page points. */
 const WEBRING_STUDIO_URL = 'https://github.com/lnsCorey/webring-studio';
 
 /** Marks a folder Studio exports to. Only this makes a non-empty folder Studio's to write into. */
@@ -2862,9 +2862,9 @@ export function buildRingDirectoryHtml(doc: WebringHubDocument, style: RingPageS
   <section>
     <h2>Join this ring</h2>
     <div class="join">
-      <p>Membership is curated${maintainer ? ` by <a href="${escapeHtml(maintainer)}" rel="noopener">the maintainer</a>` : ''}. With Webring Studio:</p>
+      <p>Membership is curated${maintainer ? ` by <a href="${escapeHtml(maintainer)}" rel="noopener">the maintainer</a>` : ''}. With Circle Studio:</p>
       <ol>
-        <li><a class="button" href="${escapeHtml(joinLink)}">Open this ring in Webring Studio</a>, or paste this page's address into Friends &amp; Webrings → Join a ring.</li>
+        <li><a class="button" href="${escapeHtml(joinLink)}">Open this ring in Circle Studio</a>, or paste this page's address into Friends &amp; Webrings → Join a ring.</li>
         <li>Send the maintainer the request link Studio gives you.</li>
         <li>Once they approve and publish, Sync All adds the ring bar to your site.</li>
       </ol>
@@ -2872,7 +2872,7 @@ export function buildRingDirectoryHtml(doc: WebringHubDocument, style: RingPageS
     </div>
   </section>`
   }
-    <footer>A static webring page made with Webring Studio. No tracking, no scripts.</footer>
+    <footer>A static webring page made with Circle Studio. No tracking, no scripts.</footer>
   </main>
 </body>
 </html>
@@ -2946,7 +2946,7 @@ export function buildToolPageHtml(
     <article>
       ${renderMarkdown(page.markdown)}
     </article>
-    <footer>A static page generated by Webring Studio. No tracking, no scripts.</footer>
+    <footer>A static page generated by Circle Studio. No tracking, no scripts.</footer>
   </main>
 </body>
 </html>

@@ -1,5 +1,5 @@
 /**
- * Shared plain-language vocabulary and Simple / Advanced mode helpers for Webring Studio.
+ * Shared plain-language vocabulary and Simple / Advanced mode helpers for Circle Studio.
  *
  * Simple Mode is tailored for creators, freelancers, and everyday non-developer users
  * augmenting algorithm-driven social platforms with a user-owned space.

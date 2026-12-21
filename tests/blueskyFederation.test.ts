@@ -50,7 +50,7 @@ describe('Phase E1: Client-Side Bluesky (ATProto) Federation', () => {
   it('formats <=300-char Bluesky posts with accurate UTF-8 byte-offset link and hashtag facets', () => {
     const formatted = formatBlueskyPost({
       title: 'Hello IndieWeb 🚀',
-      commentary: 'Testing direct client-side ATProto syndication from Webring Studio.',
+      commentary: 'Testing direct client-side ATProto syndication from Circle Studio.',
       canonicalUrl: 'https://hub.example.com/~alex/#post-1',
       tags: ['#webring', 'indieweb'],
     });

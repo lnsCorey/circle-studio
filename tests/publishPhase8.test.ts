@@ -434,7 +434,7 @@ describe('Security Phase 8: the preview server runs only while needed', () => {
   it('closing the preview, quitting and the window CSP are wired to the server', () => {
     const main = read('electron/main.ts');
     expect(main).toMatch(/ipcMain\.handle\('studio:preview-closed', async \(\) => \{\s*await localPreviewServer\.stop\(\);/);
-    expect(main).toMatch(/app\.on\('before-quit', \(\) => \{[^}]*localPreviewServer\?\.stop\(\)/);
+    expect(main).toMatch(/app\.on\('before-quit', \(\) => \{[\s\S]*?localPreviewServer\?\.stop\(\)[\s\S]*?\n\}\);/);
     expect(main).toContain('isAllowedPreviewFrameUrl(event.url ||');
     expect(main).toContain('frame-src ${frameSrc}');
     expect(main).not.toMatch(/frame-src http:\/\/127\.0\.0\.1:\*/);

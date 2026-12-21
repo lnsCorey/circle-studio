@@ -58,6 +58,8 @@ export const TEMPLATE_CSS = String.raw`
     .tpl-btn-solid { background: var(--accent, var(--tpl-accent)); color: var(--accent-ink, #fff); }
     .tpl-btn-ghost { border: 1px solid var(--tpl-line); }
     .tpl-avatar { border-radius: 9999px; object-fit: cover; flex-shrink: 0; }
+    .profile-avatar-link { display: inline-block; line-height: 0; flex-shrink: 0; }
+    .profile-banner-link { display: block; width: 100%; height: 100%; line-height: 0; }
     .tpl-chip { font-size: 0.7rem; padding: 0.1rem 0.5rem; border-radius: 9999px; background: color-mix(in srgb, var(--accent, var(--tpl-accent)) 15%, transparent); color: var(--accent, var(--tpl-accent)); font-weight: 600; word-break: break-all; }
     .tpl-tabs { display: flex; gap: 0.25rem; overflow-x: auto; border-top: 1px solid var(--tpl-line); padding: 0.25rem 1rem; }
     .tpl-tabs a { padding: 0.6rem 0.9rem; font-weight: 600; font-size: 0.9rem; white-space: nowrap; border-bottom: 3px solid transparent; opacity: 0.75; }
@@ -189,7 +191,7 @@ export const TEMPLATE_CSS = String.raw`
     .td-profile .td-banner { height: 6.5rem; overflow: hidden; }
     .td-profile .td-banner img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .td-profile .tpl-avatar { width: 4.5rem; height: 4.5rem; border-radius: 0.6rem; border: 3px solid #fff; margin: 0.9rem 0 0 0.9rem; font-size: 1.8rem; }
-    .td-profile .td-banner + .tpl-avatar { margin-top: -2.25rem; position: relative; }
+    .td-profile .td-banner + .tpl-avatar, .td-profile .td-banner + .profile-avatar-link .tpl-avatar { margin-top: -2.25rem; position: relative; }
     .td-profile .td-body { padding: 0.65rem 0.9rem 0; }
     .tw-row { display: flex; gap: 0.7rem; padding: 0.75rem 0.9rem; border-bottom: 1px solid var(--tpl-line); }
     .tw-row .tpl-avatar { width: 2.6rem; height: 2.6rem; font-size: 1rem; }
@@ -337,11 +339,11 @@ export function renderTemplatePage(ctx: any): string {
   const renderTime = (iso: string) => (ctx.relTimeTag ? ctx.relTimeTag(iso) : esc(formatDate(iso)));
   const avatar = (cls: string) =>
     profile.avatarUrl
-      ? '<img src="' + safeUrl(profile.avatarUrl) + '" alt="" class="profile-avatar tpl-avatar ' + cls + '" />'
+      ? '<a href="' + safeUrl(profile.avatarUrl) + '" target="_blank" rel="noopener noreferrer" data-lightbox data-lightbox-title="' + name + ' — Profile Photo" aria-label="View ' + name + ' profile photo" class="profile-avatar-link"><img src="' + safeUrl(profile.avatarUrl) + '" alt="' + name + '" class="profile-avatar tpl-avatar ' + cls + '" /></a>'
       : '';
   const banner = (cls: string) =>
     profile.bannerUrl
-      ? '<div class="profile-banner ' + cls + '"><img src="' + safeUrl(profile.bannerUrl) + '" alt="" /></div>'
+      ? '<div class="profile-banner ' + cls + '"><a href="' + safeUrl(profile.bannerUrl) + '" target="_blank" rel="noopener noreferrer" data-lightbox data-lightbox-title="' + name + ' — Banner Image" aria-label="View ' + name + ' banner image" class="profile-banner-link"><img src="' + safeUrl(profile.bannerUrl) + '" alt="' + name + ' banner" /></a></div>'
       : '';
   const photoCount = ctx.albums.reduce((n: number, a: any) => n + (a.photos || []).length, 0);
   const postCount = ctx.items.length;

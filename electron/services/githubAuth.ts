@@ -8,7 +8,7 @@
  */
 
 /**
- * Public client ID of the Webring Studio GitHub OAuth App (device flow enabled). Forks and
+ * Public client ID of the Circle Studio GitHub OAuth App (device flow enabled). Forks and
  * development builds can use their own with WEBRING_GITHUB_CLIENT_ID.
  */
 export const GITHUB_OAUTH_CLIENT_ID = '';

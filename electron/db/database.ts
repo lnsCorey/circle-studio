@@ -902,7 +902,7 @@ function openSqliteAdapter(dbPath: string): SqlDatabaseAdapter {
     nodeSqlite = require('node:sqlite');
   } catch {
     throw new Error(
-      `Webring Studio needs Node.js 22.13 or newer (built-in node:sqlite); this is Node ${process.versions.node}.`
+      `Circle Studio needs Node.js 22.13 or newer (built-in node:sqlite); this is Node ${process.versions.node}.`
     );
   }
   const db = new nodeSqlite.DatabaseSync(dbPath);

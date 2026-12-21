@@ -144,7 +144,7 @@ function HowItWorksDiagram() {
           <Laptop className="w-4 h-4" /> On your computer
         </div>
         <p className="text-slate-400 leading-relaxed">
-          Webring Studio keeps your posts, photos, private memory notes, friends, and signing key in a local database.
+          Circle Studio keeps your posts, photos, private memory notes, friends, and signing key in a local database.
           You own your memory — and can share it selectively with AI agents over local MCP.
         </p>
       </div>
@@ -591,7 +591,7 @@ export function SetupWizard(props: {
           {screen === 'welcome' && (
             <>
               <div className="space-y-1">
-                <h3 className="text-lg font-semibold">What are you building with Webring Studio?</h3>
+                <h3 className="text-lg font-semibold">What are you building with Circle Studio?</h3>
                 <p className="text-xs text-slate-400">
                   Pick a workflow starter preset for sensible defaults (tags, layout, and optional{' '}
                   <code>/llms.txt</code> or campaign personas), or continue blank.

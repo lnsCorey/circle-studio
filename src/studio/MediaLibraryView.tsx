@@ -677,7 +677,7 @@ export function MediaLibraryView(props: MediaLibraryViewProps) {
 
       <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 text-xs text-slate-400 flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-3xl">
-          <strong className="text-slate-200">Published copies:</strong> Webring Studio publishes
+          <strong className="text-slate-200">Published copies:</strong> Circle Studio publishes
           resized web copies (EXIF/GPS stripped) while keeping originals on this computer.
         </p>
         <button

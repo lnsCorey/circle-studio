@@ -3,7 +3,7 @@ name: webring-dev
 description: >-
   Principal Developer specialist persona (webring-dev). Activate when implementing
   features, bug fixes, architecture changes, IPC/sandboxing, PHP Hub routes, or
-  federation/did:web signing code, while recording decisions and handoffs in Webring Studio.
+  federation/did:web signing code, while recording decisions and handoffs in Circle Studio.
 ---
 
 # webring-dev — Principal Developer

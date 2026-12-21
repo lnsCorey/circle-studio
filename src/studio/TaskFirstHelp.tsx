@@ -149,7 +149,7 @@ export const HOW_DO_I_GUIDES: HowToGuide[] = [
       'Open Backup & Data in the left sidebar.',
       'Write down your 12/24 Recovery Words and keep them somewhere safe offline.',
       'Export an encrypted Account Backup File (.webring-vault) — it is safe to store in iCloud, Google Drive, or a USB drive.',
-      'On a new computer, install Webring Studio and import your backup file to pick up right where you left off.',
+      'On a new computer, install Circle Studio and import your backup file to pick up right where you left off.',
     ],
     actionLabel: 'Open Backup & Data',
     targetTab: 'data',
@@ -189,7 +189,7 @@ export const HOW_IT_WORKS_CARDS: ExplainerCard[] = [
   {
     id: 'workshop-window',
     title: 'Your computer is the workshop; your website is the shop window',
-    body: 'On traditional social media, a company’s servers hold your posts, photos, and friends. In Webring Studio, everything lives privately on your computer first. When you click Put Changes Online, Studio exports a clean, fast static website that anyone can read.',
+    body: 'On traditional social media, a company’s servers hold your posts, photos, and friends. In Circle Studio, everything lives privately on your computer first. When you click Put Changes Online, Studio exports a clean, fast static website that anyone can read.',
     whyItMatters:
       'Even if a hosting service shuts down or changes its rules, you still have 100% of your posts, photos, friends, and identity safely on your own machine.',
   },
@@ -264,7 +264,7 @@ export const TaskFirstHelp: React.FC<TaskFirstHelpProps> = ({
             <HelpCircle className="w-3.5 h-3.5" />
             Plain-Language Guide
           </div>
-          <h3 className="text-xl font-bold text-white">How to use Webring Studio</h3>
+          <h3 className="text-xl font-bold text-white">How to use Circle Studio</h3>
           <p className="text-sm text-slate-300 leading-relaxed">
             Step-by-step instructions for everyday social tasks, plus plain-English explanations of
             how personal, user-owned social media works under the hood.
@@ -346,12 +346,12 @@ export const TaskFirstHelp: React.FC<TaskFirstHelpProps> = ({
         </div>
       </section>
 
-      {/* Shelf B: How Webring Works */}
+      {/* Shelf B: How Circle Studio Works */}
       <section aria-labelledby="help-how-it-works" className="space-y-3">
         <div className="flex items-center gap-2">
           <Lock className="w-5 h-5 text-indigo-400" />
           <h3 id="help-how-it-works" className="text-lg font-bold text-white">
-            How Webring Works
+            How Circle Studio Works
           </h3>
           <span className="text-xs text-slate-400">
             The “how” and “why” of personal, secure social media

@@ -123,7 +123,7 @@ describe('Shareable per-post pages (posts/<id>-<title-slug>/)', () => {
       expect(postHtml).toContain('<meta name="twitter:card" content="summary_large_image" />');
       expect(postHtml).toContain('application/ld+json');
       expect(postHtml).toContain('https://studio.lines2code.com');
-      expect(postHtml).toContain('Get Webring Studio');
+      expect(postHtml).toContain('Get Circle Studio');
 
       // Verify derived 1200x630 JPEG OG image on disk
       const ogFiles = res.filesWritten.filter((f) => f.startsWith('media/og/'));

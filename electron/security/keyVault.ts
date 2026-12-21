@@ -20,7 +20,7 @@ export class KeyVaultUnavailableError extends Error {
   constructor(message?: string) {
     super(
       message ||
-        'This persona’s signing key and publishing credentials are encrypted with the OS keychain, which is only available inside the Webring Studio app. Open Webring Studio to publish (or use its in-app HTTP MCP endpoint).'
+        'This persona’s signing key and publishing credentials are encrypted with the OS keychain, which is only available inside the Circle Studio app. Open Circle Studio to publish (or use its in-app HTTP MCP endpoint).'
     );
     this.name = 'KeyVaultUnavailableError';
   }

@@ -349,7 +349,7 @@ function handleJobFinished(personaId: string, job: ScheduledJobKind, result: Job
   if (result.status === 'held' && Notification.isSupported()) {
     const note = new Notification({
       title: `${title} skipped — agent changes need review`,
-      body: `${personaLabel(personaId)}: an agent's changes won't be published until you review them in Webring Studio.`,
+      body: `${personaLabel(personaId)}: an agent's changes won't be published until you review them in Circle Studio.`,
     });
     note.on('click', () => showMainWindow());
     note.show();
@@ -457,10 +457,10 @@ function refreshTrayMenu() {
     : upcoming
       ? `Next: ${upcoming.text} at ${new Date(upcoming.at).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}`
       : 'No schedules set';
-  tray.setToolTip(`Webring Studio — ${nextLabel}`);
+  tray.setToolTip(`Circle Studio — ${nextLabel}`);
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: 'Open Webring Studio', click: () => showMainWindow() },
+      { label: 'Open Circle Studio', click: () => showMainWindow() },
       { type: 'separator' },
       { label: nextLabel, enabled: false },
       {
@@ -483,7 +483,7 @@ function refreshTrayMenu() {
       },
       { type: 'separator' },
       {
-        label: 'Quit Webring Studio',
+        label: 'Quit Circle Studio',
         click: () => {
           isQuitting = true;
           app.quit();
@@ -678,7 +678,7 @@ function createWindow(show = true) {
     height: 900,
     minWidth: 1024,
     minHeight: 700,
-    title: 'Webring Studio — Decentralized Profile & Ring Manager',
+    title: 'Circle Studio — Decentralized Profile & Circle Manager',
     backgroundColor: '#090d16',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -768,9 +768,20 @@ function createWindow(show = true) {
   }
 }
 
+function isStudioDeepLink(arg: string): boolean {
+  return arg.startsWith('circle://') || arg.startsWith('webring://');
+}
+
+function stripDeepLinkScheme(arg: string): string {
+  if (arg.startsWith('circle://')) return arg.slice('circle://'.length);
+  if (arg.startsWith('webring://')) return arg.slice('webring://'.length);
+  return '';
+}
+
 function handleDeepLinkUrl(rawUri: string) {
+  const afterScheme = stripDeepLinkScheme(rawUri);
   // Hub DID sign-in requests only open the approval modal; Studio never auto-signs
-  if (rawUri.startsWith('webring://hub-auth')) {
+  if (afterScheme.startsWith('hub-auth')) {
     const authReq = parseHubAuthUri(rawUri);
     if (authReq && mainWindow) {
       mainWindow.webContents.send('webring:hub-auth', authReq);
@@ -780,14 +791,14 @@ function handleDeepLinkUrl(rawUri: string) {
     return;
   }
   // Ring requests only open the review screen; nothing is approved without the maintainer
-  if (rawUri.startsWith('webring://ring-request') && parseRingRequestUri(rawUri) && mainWindow) {
+  if (afterScheme.startsWith('ring-request') && parseRingRequestUri(rawUri) && mainWindow) {
     mainWindow.webContents.send('webring:ring-request', rawUri);
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.focus();
     return;
   }
   // Friend notices only open the review; nothing is added until the user clicks
-  if (rawUri.startsWith('webring://friend-notice') && parseFriendNoticeUri(rawUri) && mainWindow) {
+  if (afterScheme.startsWith('friend-notice') && parseFriendNoticeUri(rawUri) && mainWindow) {
     mainWindow.webContents.send('webring:friend-notice', rawUri);
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.focus();
@@ -804,14 +815,16 @@ function handleDeepLinkUrl(rawUri: string) {
 const isFreshSandbox = process.argv.includes('--fresh-sandbox');
 let cleanSandboxOnQuit = false;
 
-// Register custom protocol `webring://` (skipped in fresh sandbox instances so we never hijack the real install)
+// Register custom protocols `circle://` and legacy `webring://` (skipped in fresh sandbox instances so we never hijack the real install)
 if (!isFreshSandbox) {
-  if (process.defaultApp) {
-    if (process.argv.length >= 2) {
-      app.setAsDefaultProtocolClient('webring', process.execPath, [path.resolve(process.argv[1])]);
+  for (const scheme of ['circle', 'webring']) {
+    if (process.defaultApp) {
+      if (process.argv.length >= 2) {
+        app.setAsDefaultProtocolClient(scheme, process.execPath, [path.resolve(process.argv[1])]);
+      }
+    } else {
+      app.setAsDefaultProtocolClient(scheme);
     }
-  } else {
-    app.setAsDefaultProtocolClient('webring');
   }
 }
 
@@ -820,7 +833,7 @@ if (!gotTheLock) {
   app.quit();
 } else {
   app.on('second-instance', (_event, commandLine) => {
-    const uriArg = commandLine.find((arg) => arg.startsWith('webring://'));
+    const uriArg = commandLine.find((arg) => isStudioDeepLink(arg));
     if (uriArg) {
       handleDeepLinkUrl(uriArg);
     }
@@ -832,7 +845,7 @@ if (!gotTheLock) {
     const startHidden =
       process.argv.includes('--background') ||
       (process.platform === 'darwin' && app.getLoginItemSettings().wasOpenedAtLogin);
-    const launchedByLink = process.argv.some((arg) => arg.startsWith('webring://'));
+    const launchedByLink = process.argv.some((arg) => isStudioDeepLink(arg));
     const skipSplash = startHidden || launchedByLink || process.argv.includes('--no-splash');
     const userDataDir = app.getPath('userData');
     const showWelcome =
@@ -890,7 +903,7 @@ if (!gotTheLock) {
       app.dock?.setIcon(nativeImage.createFromPath(assetPath('dock-icon.png')));
     }
     app.setAboutPanelOptions({
-      applicationName: 'Webring Studio',
+      applicationName: 'Circle Studio',
       copyright: 'Copyright © 2026 Corey Lines',
       iconPath: assetPath('app-icon.png'),
     });
@@ -931,8 +944,8 @@ if (!gotTheLock) {
     });
     startupComplete = true;
 
-    // Check if launched with a webring:// URI
-    const startupUri = process.argv.find((arg) => arg.startsWith('webring://'));
+    // Check if launched with a circle:// or webring:// URI
+    const startupUri = process.argv.find((arg) => isStudioDeepLink(arg));
     if (startupUri) {
       setTimeout(() => handleDeepLinkUrl(startupUri), 1000);
     }

@@ -327,7 +327,7 @@ export const FederationSettingsView: React.FC<FederationSettingsViewProps> = ({
         <div>
           <p className="font-semibold text-white">Client-Side Federation (Zero Hub Required for Bluesky)</p>
           <p className="text-indigo-100/85 mt-0.5">
-            Your static Webring site stays your canonical home (POSSE). Webring Studio connects directly
+            Your static Webring site stays your canonical home (POSSE). Circle Studio connects directly
             to your Bluesky PDS from this computer, keeping your App Password sealed in your OS keychain.
           </p>
         </div>

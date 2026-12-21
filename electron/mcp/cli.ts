@@ -6,7 +6,7 @@ import { PersonaManager } from '../services/personaManager';
 import { WebringMcpServer, JsonRpcRequest } from './mcpServer';
 
 /**
- * Resolve the default Webring Studio userData directory across Windows, macOS, and Linux,
+ * Resolve the default Circle Studio userData directory across Windows, macOS, and Linux,
  * or accept `--data-dir <path>` / `WEBRING_STUDIO_DATA_DIR`.
  */
 function resolveDataDir(argv: string[]): string {

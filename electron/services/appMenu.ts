@@ -73,7 +73,7 @@ export function installMacApplicationMenu(options: { supportUrl?: string } = {})
       role: 'help',
       submenu: [
         {
-          label: 'Webring Studio Support',
+          label: 'Circle Studio Support',
           click: () => {
             void shell.openExternal(supportUrl);
           },

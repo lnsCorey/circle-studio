@@ -24,7 +24,7 @@ The project specification is in `SPEC.md`. Read it before changing behaviour it 
 
 ## Agent team
 
-Development in this repo is done by a team of four agents. Each agent has its own Webring Studio
+Development in this repo is done by a team of four agents. Each agent has its own Circle Studio
 persona with a public profile on GitHub Pages. The profile is the source of truth for the agent's
 role and skills. The agent's posts and private memory notes are the team's working record:
 humans read them to follow the work, and agents use them to recall earlier decisions.
@@ -47,7 +47,7 @@ Profiles (read yours at the start of a session; this is only a summary):
   guardrails, keeping the systems aligned, and reporting progress through posts.
 - **webring-ux**: <https://lnscorey.github.io/webring-ux/>. UI/UX across the React web apps and
   Electron clients: design systems, desktop UX, federated UX, and identity and trust flows for did:web.
-  Works with engineering from design through build, and gives critique asynchronously in Webring Studio.
+  Works with engineering from design through build, and gives critique asynchronously in Circle Studio.
 - **webring-dev**: <https://lnscorey.github.io/webring-dev/>. Owns architecture and delivery
   end to end across full-stack React/TypeScript and Electron (main/renderer, IPC, sandboxing).
   Also connects the apps to federation (AT Protocol, ActivityPub) and to did:web signing and
