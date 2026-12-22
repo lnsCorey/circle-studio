@@ -431,6 +431,31 @@ describe('Security Phase 8: the preview server runs only while needed', () => {
     expect(isAllowedPreviewFrameUrl('http://127.0.0.1:5000/', 0)).toBe(false);
   });
 
+  it('builds each test export into a fresh build directory and resolves subdirectory index.html', async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'webring-preview-atomic-'));
+    const db = new StudioDatabase(tmp, 'preview-atomic.sqlite');
+    db.createItem({ type: 'post', title: 'Hello Preview', commentary: 'Testing subpage routing' });
+    const gen = new StaticSiteGenerator(db);
+    const server = new LocalPreviewServer();
+    try {
+      const previewBase = path.join(tmp, 'test-preview-site-test');
+      const first = await server.runTestExportAndServe(gen, previewBase);
+      const second = await server.runTestExportAndServe(gen, previewBase);
+      expect(first.outputDir).not.toBe(second.outputDir);
+      expect(second.checks.hasIndexHtml).toBe(true);
+      expect(await get(second.previewUrl)).toBe(200);
+
+      const postPage = second.filesWritten.find((f) => f.relativePath.startsWith('posts/') && f.relativePath.endsWith('/index.html'));
+      expect(postPage).toBeTruthy();
+      const postDirUrl = `${second.previewUrl}${postPage!.relativePath.replace(/index\.html$/, '')}`;
+      expect(await get(postDirUrl)).toBe(200);
+    } finally {
+      await server.stop();
+      db.close();
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
   it('closing the preview, quitting and the window CSP are wired to the server', () => {
     const main = read('electron/main.ts');
     expect(main).toMatch(/ipcMain\.handle\('studio:preview-closed', async \(\) => \{\s*await localPreviewServer\.stop\(\);/);

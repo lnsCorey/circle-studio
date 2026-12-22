@@ -73,6 +73,7 @@ export class LocalPreviewServer {
   /** Studio's live preview page (in memory), served at LIVE_PREVIEW_PATH. */
   private liveHtml = '';
   private liveVersion = 0;
+  private buildSeq = 0;
   /** Kept across stops, so a restarted preview has the same origin (the window's CSP names it). */
   private preferredPort = 0;
   private idleTimer: NodeJS.Timeout | null = null;
@@ -132,19 +133,39 @@ export class LocalPreviewServer {
     siteGenerator: StaticSiteGenerator,
     outputDir: string
   ): Promise<TestExportPreviewResult> {
-    if (fs.existsSync(outputDir)) {
-      fs.rmSync(outputDir, { recursive: true, force: true });
-    }
     fs.mkdirSync(outputDir, { recursive: true });
 
-    const generated = siteGenerator.generateToDirectory(outputDir);
-    this.currentRootDir = outputDir;
+    // Build into a fresh subdirectory per export so we never collide with Windows NTFS
+    // DELETE_PENDING / EPERM locks on an open index.html handle or leave the live HTTP
+    // server serving 404s while a rebuild is in progress.
+    this.buildSeq += 1;
+    const buildDir = path.join(outputDir, `build-${Date.now()}-${this.buildSeq}`);
+    fs.mkdirSync(buildDir, { recursive: true });
+
+    const generated = siteGenerator.generateToDirectory(buildDir);
+    this.currentRootDir = buildDir;
+
+    // Best-effort cleanup of previous builds & any legacy top-level files inside outputDir.
+    // Locked entries on Windows are skipped and swept on a subsequent build.
+    try {
+      const currentName = path.basename(buildDir);
+      for (const entry of fs.readdirSync(outputDir)) {
+        if (entry === currentName) continue;
+        try {
+          fs.rmSync(path.join(outputDir, entry), { recursive: true, force: true });
+        } catch {
+          // Ignore EBUSY / EPERM on Windows while browser/iframe holds an old handle
+        }
+      }
+    } catch {
+      // Non-fatal
+    }
 
     await this.ensureServerStarted();
     this.touch();
 
     const filesWritten = generated.filesWritten.map((relPath) => {
-      const fullPath = path.join(outputDir, relPath);
+      const fullPath = path.join(buildDir, relPath);
       const stat = fs.existsSync(fullPath) ? fs.statSync(fullPath) : null;
       return {
         relativePath: relPath,
@@ -156,17 +177,17 @@ export class LocalPreviewServer {
 
     return {
       success: true,
-      outputDir,
+      outputDir: buildDir,
       previewUrl,
       port: this.currentPort,
       filesWritten,
       checks: {
-        hasIndexHtml: fs.existsSync(path.join(outputDir, 'index.html')),
-        hasNoJekyll: fs.existsSync(path.join(outputDir, '.nojekyll')),
+        hasIndexHtml: fs.existsSync(path.join(buildDir, 'index.html')),
+        hasNoJekyll: fs.existsSync(path.join(buildDir, '.nojekyll')),
         hasDidJson:
-          fs.existsSync(path.join(outputDir, '.well-known/did.json')) &&
-          fs.existsSync(path.join(outputDir, 'did.json')),
-        hasManifestJson: fs.existsSync(path.join(outputDir, 'api/manifest.json')),
+          fs.existsSync(path.join(buildDir, '.well-known/did.json')) &&
+          fs.existsSync(path.join(buildDir, 'did.json')),
+        hasManifestJson: fs.existsSync(path.join(buildDir, 'api/manifest.json')),
         publicFriendsExported: generated.bundle.connections.friends.length,
         albumsExported: generated.bundle.albums.albums.length,
         itemsExported: generated.bundle.items.items.length,
@@ -231,14 +252,23 @@ export class LocalPreviewServer {
 
         // Prevent directory traversal outside currentRootDir
         const resolvedRoot = path.resolve(this.currentRootDir);
-        const resolvedTarget = path.resolve(fullPath);
+        let resolvedTarget = path.resolve(fullPath);
         if (!resolvedTarget.startsWith(resolvedRoot)) {
           res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
           res.end('Forbidden');
           return;
         }
 
-        if (!fs.existsSync(resolvedTarget) || fs.statSync(resolvedTarget).isDirectory()) {
+        try {
+          if (fs.existsSync(resolvedTarget) && fs.statSync(resolvedTarget).isDirectory()) {
+            resolvedTarget = path.join(resolvedTarget, 'index.html');
+          }
+          if (!fs.existsSync(resolvedTarget) || fs.statSync(resolvedTarget).isDirectory()) {
+            res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+            res.end(`Not Found: ${decodedPath}`);
+            return;
+          }
+        } catch {
           res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
           res.end(`Not Found: ${decodedPath}`);
           return;
