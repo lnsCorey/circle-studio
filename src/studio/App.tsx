@@ -5104,8 +5104,8 @@ export const App: React.FC = () => {
           />
         )}
 
-        {/* Scrollable Workspace */}
-        <div className="flex-1 overflow-y-auto p-6">
+        {/* Scrollable Workspace — keyed by activePersonaId so every view cleanly resets UI state & scroll on persona switch */}
+        <div key={activePersonaId} className="flex-1 overflow-y-auto p-6">
           {sandboxInfo.active && (
             <div
               role="status"
