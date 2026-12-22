@@ -516,6 +516,11 @@ export class WebringHubService {
       });
     }
     const code = errorCode(res);
+    // Modern Webring Hubs disable legacy unsigned POST /api/entries and require an Ed25519-signed
+    // membership handshake via POST /api/members/join — perform it seamlessly on the user's behalf.
+    if (res.status === 410 || code === 'use_signed_join') {
+      return this.joinCommunity(record.url, { visibility: 'public', webringOptIn: true });
+    }
     const message = errorMessage(res, `${record.title} couldn't list your site`);
     if (code === 'entry_blocked') {
       this.update(record.url, { listMe: false, state: 'blocked', lastError: message });
