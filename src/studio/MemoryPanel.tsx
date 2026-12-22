@@ -323,7 +323,7 @@ export const MemoryPanel: React.FC<MemoryPanelProps> = ({
             rows={5}
             value={noteContent}
             onChange={(e) => setNoteContent(e.target.value)}
-            placeholder="Markdown notes… stored in SQLite and included in encrypted .webring-vault backups."
+            placeholder="Markdown notes… stored in SQLite and included in encrypted .circlestudio-vault backups."
             className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono text-slate-200"
           />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

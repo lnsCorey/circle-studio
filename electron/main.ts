@@ -2401,16 +2401,16 @@ function registerIpcHandlers() {
     const stamp = new Date().toISOString().slice(0, 10);
     const result = await dialog.showSaveDialog({
       title: 'Export Encrypted Portable Recovery Vault',
-      defaultPath: `${slug}-${stamp}.webring-vault`,
-      filters: [{ name: 'Webring Recovery Vault', extensions: ['webring-vault'] }],
+      defaultPath: `${slug}-${stamp}.circlestudio-vault`,
+      filters: [{ name: 'Circle Studio Recovery Vault', extensions: ['circlestudio-vault'] }],
     });
     if (result.canceled || !result.filePath) return null;
     return result.filePath;
   });
   ipcMain.handle('studio:data-pick-vault-import', async () => {
     const result = await dialog.showOpenDialog({
-      title: 'Select Webring Recovery Vault (.webring-vault)',
-      filters: [{ name: 'Webring Recovery Vault', extensions: ['webring-vault'] }],
+      title: 'Select Circle Studio Recovery Vault (.circlestudio-vault)',
+      filters: [{ name: 'Circle Studio Recovery Vault', extensions: ['circlestudio-vault', 'webring-vault'] }],
       properties: ['openFile'],
     });
     if (result.canceled || !result.filePaths[0]) return null;

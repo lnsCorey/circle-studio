@@ -9642,7 +9642,7 @@ export const App: React.FC = () => {
                           Mirrors your signed <strong>public static site</strong> to a second Relay on every publish and
                           publishes it in <code>mirrorUrls</code> / <code>alsoKnownAs</code> so friends&apos; Studios
                           automatically fail over if your primary host goes down (verifying your exact pinned Ed25519 key).
-                          Private <code>.webring-vault</code> backups are never uploaded to public Relays.
+                          Private <code>.circlestudio-vault</code> backups are never uploaded to public Relays.
                         </p>
                       </div>
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -12602,7 +12602,7 @@ git push -u origin main --force`}
                     </div>
                     <div className="space-y-3">
                       <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
-                        <h4 className="font-bold text-sm text-indigo-400">1. Portable Recovery Vault (.webring-vault)</h4>
+                        <h4 className="font-bold text-sm text-indigo-400">1. Portable Recovery Vault (.circlestudio-vault)</h4>
                         <p className="text-xs text-slate-300 leading-relaxed">
                           Exports your persona's SQLite database, Ed25519 signing key, and settings
                           encrypted with <strong>AES-256-GCM</strong> + <strong>scrypt</strong> key

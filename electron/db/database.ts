@@ -488,7 +488,7 @@ export interface PublishSettings {
   relayUrl?: string;
   relayHandle?: string;
   relayInviteCode?: string;
-  /** Optional secondary fallback Community Relay (mirrors public static site only; never .webring-vault). */
+  /** Optional secondary fallback Community Relay (mirrors public static site only; never .circlestudio-vault). */
   fallbackRelayUrl?: string;
   fallbackRelayHandle?: string;
   fallbackRelayInviteCode?: string;
@@ -1931,7 +1931,7 @@ export class StudioDatabase {
         },
       },
       {
-        // Phase L2 Local-only private memory notes (never published; included in .webring-vault).
+        // Phase L2 Local-only private memory notes (never published; included in .circlestudio-vault).
         version: 12,
         name: 'memory_notes',
         up: () => {

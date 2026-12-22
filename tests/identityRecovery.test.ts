@@ -108,7 +108,7 @@ describe('Phase A: Deterministic 12/24-word Ed25519 Seed Phrases', () => {
   });
 });
 
-describe('Phase A: Portable AES-256-GCM Recovery Vault (.webring-vault)', () => {
+describe('Phase A: Portable AES-256-GCM Recovery Vault (.circlestudio-vault)', () => {
   it('encrypts, inspects metadata without passphrase, rejects wrong passphrase/tampering, and restores across machines', async () => {
     const dirA = fs.mkdtempSync(path.join(os.tmpdir(), 'webring-vault-a-'));
     const dirB = fs.mkdtempSync(path.join(os.tmpdir(), 'webring-vault-b-'));

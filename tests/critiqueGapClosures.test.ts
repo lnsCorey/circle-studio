@@ -47,7 +47,7 @@ describe('Critique Gap Closures: SQLite Key Backup Status & Portable Feed Rankin
     db2.close();
   });
 
-  it('persists custom gravity-decay FeedRankingConfig in SQLite for .webring-vault portability', () => {
+  it('persists custom gravity-decay FeedRankingConfig in SQLite for .circlestudio-vault portability', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'webring-ranking-db-'));
     tempDirs.push(dir);
     const dbPath = path.join(dir, 'persona.sqlite');

@@ -148,7 +148,7 @@ export const HOW_DO_I_GUIDES: HowToGuide[] = [
     steps: [
       'Open Backup & Data in the left sidebar.',
       'Write down your 12/24 Recovery Words and keep them somewhere safe offline.',
-      'Export an encrypted Account Backup File (.webring-vault) — it is safe to store in iCloud, Google Drive, or a USB drive.',
+      'Export an encrypted Account Backup File (.circlestudio-vault) — it is safe to store in iCloud, Google Drive, or a USB drive.',
       'On a new computer, install Circle Studio and import your backup file to pick up right where you left off.',
     ],
     actionLabel: 'Open Backup & Data',

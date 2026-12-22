@@ -638,7 +638,7 @@ export class DataManagementService {
   }
 
   /**
-   * Exports a portable, passphrase-encrypted `.webring-vault` file containing the active persona's
+   * Exports a portable, passphrase-encrypted `.circlestudio-vault` file containing the active persona's
    * SQLite snapshot AND unsealed Ed25519 signing keypair (re-sealed into the destination OS keychain
    * on restore, solving cross-machine DPAPI/Keychain recovery).
    */
@@ -707,7 +707,7 @@ export class DataManagementService {
   }
 
   /**
-   * Decrypts a `.webring-vault` file, restores the SQLite database for the active persona,
+   * Decrypts a `.circlestudio-vault` file, restores the SQLite database for the active persona,
    * and re-seals the Ed25519 private key (and optional publishing credentials) into this machine's
    * OS keychain.
    */

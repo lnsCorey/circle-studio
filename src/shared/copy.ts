@@ -70,7 +70,7 @@ export const STUDIO_COPY = {
   },
   vaultBackup: {
     simple: 'Account Backup File',
-    advanced: 'Encrypted .webring-vault',
+    advanced: 'Encrypted .circlestudio-vault',
     explain: 'An encrypted backup of your posts, friends, and signature key you can store safely in cloud drive or USB.',
   },
   recoveryPhrase: {

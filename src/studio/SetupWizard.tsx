@@ -1485,7 +1485,7 @@ export function SetupWizard(props: {
                   </div>
                   <p className="text-slate-400">
                     Your Ed25519 signing key lives only on this computer. Create a 12-word recovery phrase or export an
-                    encrypted <code>.webring-vault</code> so a lost laptop never costs you your identity.
+                    encrypted <code>.circlestudio-vault</code> so a lost laptop never costs you your identity.
                   </p>
                   {onboardingPhrase ? (
                     <div className="p-3 rounded-xl bg-slate-900 border border-emerald-500/30 space-y-2">
