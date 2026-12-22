@@ -7304,6 +7304,7 @@ export const App: React.FC = () => {
           {/* TAB 4B: COMMUNITIES (WEBRING HUBS & OPT-IN WEBRING KIOSK) */}
           {activeTab === 'communities' && (
             <CommunitiesPanel
+              key={activePersonaId}
               communities={webringHubs as CommunityHubView[]}
               sitePublished={Boolean(
                 publishSettings.lastPublishedAt ||
