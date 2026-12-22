@@ -17,7 +17,7 @@ If you redistribute modified versions, please follow Section 4 and Section 6 of 
 
 If you've found a bug or have a feature idea:
 
-1. **Bug reports & feature requests:** Please open a [GitHub Issue](https://github.com/lnsCorey/webring-studio/issues) with clear reproduction steps or context.
+1. **Bug reports & feature requests:** Please open a [GitHub Issue](https://github.com/lnsCorey/circle-studio/issues) with clear reproduction steps or context.
 2. **Security issues:** Please follow [SECURITY.md](SECURITY.md) instead of opening a public issue.
 3. **Becoming a collaborator:** If you're interested in collaborating directly on a substantial change, start a conversation in an Issue first.
 

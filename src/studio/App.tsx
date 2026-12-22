@@ -13164,10 +13164,10 @@ git push -u origin main --force`}
                 </div>
                 <button
                   type="button"
-                  onClick={() => window.studioApi?.openExternal('https://github.com/lnsCorey/webring-studio')}
+                  onClick={() => window.studioApi?.openExternal('https://github.com/lnsCorey/circle-studio')}
                   className="text-xs text-indigo-400 hover:underline font-medium text-left"
                 >
-                  github.com/lnsCorey/webring-studio →
+                  github.com/lnsCorey/circle-studio →
                 </button>
               </div>
             </div>

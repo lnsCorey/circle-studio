@@ -2628,7 +2628,7 @@ function embedJson(value: unknown): string {
 }
 
 /** Where "What's Circle Studio?" on a published page points. */
-const WEBRING_STUDIO_URL = 'https://github.com/lnsCorey/webring-studio';
+const WEBRING_STUDIO_URL = 'https://github.com/lnsCorey/circle-studio';
 
 /** Marks a folder Studio exports to. Only this makes a non-empty folder Studio's to write into. */
 export const EXPORT_MARKER = '.webring-studio-export';
