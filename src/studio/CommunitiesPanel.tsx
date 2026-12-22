@@ -370,96 +370,6 @@ export const CommunitiesPanel: React.FC<CommunitiesPanelProps> = ({
         )}
       </div>
 
-      {/* Live Member Browser Card */}
-      {browsingHub && (
-        <div className="bg-slate-900 border border-indigo-500/40 rounded-2xl p-5 space-y-4 shadow-lg">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
-            <div>
-              <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-400">
-                {browsingHub.title} · member {browsingHub.position} of {browsingHub.total}
-              </div>
-              <h3 className="text-lg font-bold text-white mt-0.5">{browsingHub.member.displayName}</h3>
-              <p className="text-xs text-slate-400 font-mono">{browsingHub.member.siteUrl}</p>
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                disabled={busyUrl === browsingHub.url}
-                onClick={() => void runNav(browsingHub.url, browsingHub.title, 'prev', browsingHub.member.did)}
-                className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold flex items-center gap-1"
-              >
-                <ChevronLeft className="w-3.5 h-3.5" /> Prev
-              </button>
-              <button
-                type="button"
-                disabled={busyUrl === browsingHub.url}
-                onClick={() => void runNav(browsingHub.url, browsingHub.title, 'random', browsingHub.member.did)}
-                className="px-2.5 py-1.5 rounded-lg bg-teal-600/25 hover:bg-teal-600/40 border border-teal-500/40 text-teal-200 text-xs font-semibold flex items-center gap-1"
-              >
-                <Shuffle className="w-3.5 h-3.5" /> Random
-              </button>
-              <button
-                type="button"
-                disabled={busyUrl === browsingHub.url}
-                onClick={() => void runNav(browsingHub.url, browsingHub.title, 'next', browsingHub.member.did)}
-                className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold flex items-center gap-1"
-              >
-                Next <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setBrowsingHub(null)}
-                className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-400"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-
-          {browsingHub.member.tagline && (
-            <p className="text-sm font-medium text-slate-200">{browsingHub.member.tagline}</p>
-          )}
-          {browsingHub.member.bio && (
-            <div
-              className="studio-prose text-xs text-slate-300 leading-relaxed"
-              dangerouslySetInnerHTML={{ __html: renderMarkdown(browsingHub.member.bio) }}
-            />
-          )}
-          {browsingHub.member.interests?.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {browsingHub.member.interests.map((tag) => (
-                <span key={tag} className="px-2 py-0.5 rounded-full bg-slate-800 text-[11px] text-indigo-300">
-                  #{tag}
-                </span>
-              ))}
-            </div>
-          )}
-
-          <div className="flex flex-wrap gap-2 pt-1">
-            {friendSiteUrls.has(browsingHub.member.siteUrl.replace(/\/+$/, '').toLowerCase()) ? (
-              <span className="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">
-                Friend ✓
-              </span>
-            ) : (
-              <button
-                type="button"
-                onClick={() => void onAddFriend(browsingHub.member)}
-                className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5"
-              >
-                <UserPlus className="w-3.5 h-3.5" /> Add as Friend
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => onOpenExternal(browsingHub.member.siteUrl)}
-              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium flex items-center gap-1.5"
-            >
-              <ExternalLink className="w-3.5 h-3.5" /> Visit Site
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* Joined & Saved Communities */}
       <div className="space-y-4">
         <h3 className="font-bold text-lg">Your Communities ({communities.length})</h3>
@@ -676,7 +586,7 @@ export const CommunitiesPanel: React.FC<CommunitiesPanelProps> = ({
                             ? "Private members can't browse. Choose Members to browse this community."
                             : 'Browse previous member'
                       }
-                      onClick={() => void runNav(c.url, c.title, 'prev')}
+                      onClick={() => void runNav(c.url, c.title, 'prev', browsingHub?.url === c.url ? browsingHub.member.did : undefined)}
                       className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold flex items-center gap-1 disabled:opacity-40"
                     >
                       <ChevronLeft className="w-3.5 h-3.5" /> Prev
@@ -684,7 +594,7 @@ export const CommunitiesPanel: React.FC<CommunitiesPanelProps> = ({
                     <button
                       type="button"
                       disabled={!canBrowse || isBusy}
-                      onClick={() => void runNav(c.url, c.title, 'random')}
+                      onClick={() => void runNav(c.url, c.title, 'random', browsingHub?.url === c.url ? browsingHub.member.did : undefined)}
                       className="px-2.5 py-1.5 rounded-lg bg-teal-600/20 hover:bg-teal-600/35 border border-teal-500/40 text-teal-200 text-xs font-semibold flex items-center gap-1 disabled:opacity-40"
                     >
                       <Shuffle className="w-3.5 h-3.5" /> Random
@@ -692,7 +602,7 @@ export const CommunitiesPanel: React.FC<CommunitiesPanelProps> = ({
                     <button
                       type="button"
                       disabled={!canBrowse || isBusy}
-                      onClick={() => void runNav(c.url, c.title, 'next')}
+                      onClick={() => void runNav(c.url, c.title, 'next', browsingHub?.url === c.url ? browsingHub.member.did : undefined)}
                       className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold flex items-center gap-1 disabled:opacity-40"
                     >
                       Next <ChevronRight className="w-3.5 h-3.5" />
@@ -787,6 +697,96 @@ export const CommunitiesPanel: React.FC<CommunitiesPanelProps> = ({
           </div>
         )}
       </div>
+
+      {/* Live Member Browser Card (shown below Your Communities so nav controls stay in place) */}
+      {browsingHub && (
+        <div className="bg-slate-900 border border-indigo-500/40 rounded-2xl p-5 space-y-4 shadow-lg">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+            <div>
+              <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-400">
+                {browsingHub.title} · member {browsingHub.position} of {browsingHub.total}
+              </div>
+              <h3 className="text-lg font-bold text-white mt-0.5">{browsingHub.member.displayName}</h3>
+              <p className="text-xs text-slate-400 font-mono">{browsingHub.member.siteUrl}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                disabled={busyUrl === browsingHub.url}
+                onClick={() => void runNav(browsingHub.url, browsingHub.title, 'prev', browsingHub.member.did)}
+                className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold flex items-center gap-1"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" /> Prev
+              </button>
+              <button
+                type="button"
+                disabled={busyUrl === browsingHub.url}
+                onClick={() => void runNav(browsingHub.url, browsingHub.title, 'random', browsingHub.member.did)}
+                className="px-2.5 py-1.5 rounded-lg bg-teal-600/25 hover:bg-teal-600/40 border border-teal-500/40 text-teal-200 text-xs font-semibold flex items-center gap-1"
+              >
+                <Shuffle className="w-3.5 h-3.5" /> Random
+              </button>
+              <button
+                type="button"
+                disabled={busyUrl === browsingHub.url}
+                onClick={() => void runNav(browsingHub.url, browsingHub.title, 'next', browsingHub.member.did)}
+                className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold flex items-center gap-1"
+              >
+                Next <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setBrowsingHub(null)}
+                className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-400"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+
+          {browsingHub.member.tagline && (
+            <p className="text-sm font-medium text-slate-200">{browsingHub.member.tagline}</p>
+          )}
+          {browsingHub.member.bio && (
+            <div
+              className="studio-prose text-xs text-slate-300 leading-relaxed"
+              dangerouslySetInnerHTML={{ __html: renderMarkdown(browsingHub.member.bio) }}
+            />
+          )}
+          {browsingHub.member.interests?.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {browsingHub.member.interests.map((tag) => (
+                <span key={tag} className="px-2 py-0.5 rounded-full bg-slate-800 text-[11px] text-indigo-300">
+                  #{tag}
+                </span>
+              ))}
+            </div>
+          )}
+
+          <div className="flex flex-wrap gap-2 pt-1">
+            {friendSiteUrls.has(browsingHub.member.siteUrl.replace(/\/+$/, '').toLowerCase()) ? (
+              <span className="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">
+                Following ✓
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void onAddFriend(browsingHub.member)}
+                className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5"
+              >
+                <UserPlus className="w-3.5 h-3.5" /> Follow
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onOpenExternal(browsingHub.member.siteUrl)}
+              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium flex items-center gap-1.5"
+            >
+              <ExternalLink className="w-3.5 h-3.5" /> Visit Site
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Member / Sister Communities Directory Modal */}
       {memberListModal && (
