@@ -586,7 +586,7 @@ export const CommunitiesPanel: React.FC<CommunitiesPanelProps> = ({
                             ? "Private members can't browse. Choose Members to browse this community."
                             : 'Browse previous member'
                       }
-                      onClick={() => void runNav(c.url, c.title, 'prev')}
+                      onClick={() => void runNav(c.url, c.title, 'prev', browsingHub?.url === c.url ? browsingHub.member.did : undefined)}
                       className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold flex items-center gap-1 disabled:opacity-40"
                     >
                       <ChevronLeft className="w-3.5 h-3.5" /> Prev
@@ -594,7 +594,7 @@ export const CommunitiesPanel: React.FC<CommunitiesPanelProps> = ({
                     <button
                       type="button"
                       disabled={!canBrowse || isBusy}
-                      onClick={() => void runNav(c.url, c.title, 'random')}
+                      onClick={() => void runNav(c.url, c.title, 'random', browsingHub?.url === c.url ? browsingHub.member.did : undefined)}
                       className="px-2.5 py-1.5 rounded-lg bg-teal-600/20 hover:bg-teal-600/35 border border-teal-500/40 text-teal-200 text-xs font-semibold flex items-center gap-1 disabled:opacity-40"
                     >
                       <Shuffle className="w-3.5 h-3.5" /> Random
@@ -602,7 +602,7 @@ export const CommunitiesPanel: React.FC<CommunitiesPanelProps> = ({
                     <button
                       type="button"
                       disabled={!canBrowse || isBusy}
-                      onClick={() => void runNav(c.url, c.title, 'next')}
+                      onClick={() => void runNav(c.url, c.title, 'next', browsingHub?.url === c.url ? browsingHub.member.did : undefined)}
                       className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold flex items-center gap-1 disabled:opacity-40"
                     >
                       Next <ChevronRight className="w-3.5 h-3.5" />
