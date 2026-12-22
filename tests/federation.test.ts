@@ -3547,7 +3547,7 @@ describe('Site Design (look & feel, page layout)', () => {
       return db;
     };
     const shellMarkers: Array<[ProfileTheme, string, string[]]> = [
-      ['facepace', 'sidebar', ['fp-topbar', 'fp-post', 'data-region="aside"', '+ Add friend']],
+      ['facepace', 'sidebar', ['fp-topbar', 'fp-post', 'data-region="aside"', 'Follow+']],
       ['tweetdeck', 'deck', ['td-deck', 'data-region="column"', 'tw-row']],
       ['xtraspecial', 'rails', ['xs-left', 'xs-right', 'tw-row', 'data-region="nav"']],
       ['instapick', 'grid', ['ip-highlights', 'tpl-grid', 'tpl-tile']],
@@ -3588,7 +3588,7 @@ describe('Site Design (look & feel, page layout)', () => {
       const db = setUp('classic.sqlite', 'minimal-zine');
       const page = await renderPage(new StaticSiteGenerator(db).buildStandaloneProfileHtml(db.buildSignedSiteBundle()));
       expect(page.html).not.toContain('data-shell=');
-      expect(page.html).toContain('+ Add to Friend Ring');
+      expect(page.html).toContain('Follow+');
       expect(blockOrder(page.html)).toEqual(['links', 'albums', 'items']);
       db.close();
     });
