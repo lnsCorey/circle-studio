@@ -1,5 +1,5 @@
 appId: org.webring.studio
-productName: Webring Studio
+productName: Circle Studio
 copyright: Copyright © 2026 Corey Lines
 # All runtime dependencies work in pure JS (ssh2's optional cpu-features native addon is not needed),
 # so skipping native rebuilds avoids requiring Visual Studio / Xcode / build-essential just to package.
@@ -72,7 +72,7 @@ linux:
   icon: build/icons
   category: Network
   synopsis: Decentralized personal profile & circle studio
-  maintainer: Circle Studio <https://github.com/lnsCorey/webring-studio>
+  maintainer: Circle Studio <https://github.com/lnsCorey/circle-studio>
   desktop:
     entry:
       Name: Circle Studio

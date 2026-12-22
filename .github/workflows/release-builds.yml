@@ -181,10 +181,10 @@ jobs:
           ## Running Unsigned Test Builds
           - **macOS:** If Gatekeeper says the app cannot be opened or is damaged, run:
             \`\`\`bash
-            xattr -cr "/Applications/Webring Studio.app"
+            xattr -cr "/Applications/Circle Studio.app"
             \`\`\`
           - **Windows:** If SmartScreen prompts *"Windows protected your PC"*, click **More info → Run anyway**.
-          - **Linux:** For \`.AppImage\`, run \`chmod +x *.AppImage && ./Webring\\ Studio-*.AppImage\` (add \`--appimage-extract-and-run\` if FUSE 2 is not installed). For Arch/Omarchy: \`sudo pacman -U webring-studio-*.pacman\`. For Debian/Ubuntu: \`sudo apt install ./webring-studio_*_amd64.deb\`.
+          - **Linux:** For \`.AppImage\`, run \`chmod +x *.AppImage && ./Circle\\ Studio-*.AppImage\` (add \`--appimage-extract-and-run\` if FUSE 2 is not installed). For Arch/Omarchy: \`sudo pacman -U webring-studio-*.pacman\`. For Debian/Ubuntu: \`sudo apt install ./webring-studio_*_amd64.deb\`.
           EOF
 
           FLAGS=()
