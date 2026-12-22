@@ -70,7 +70,7 @@ npm run build && npx electron-builder --mac --x64     # Intel
 
 **Running an unsigned macOS build:** macOS Gatekeeper blocks unsigned apps downloaded or copied across machines. If macOS says the app *"is damaged"* or *"cannot be opened"*, remove the quarantine attribute on your own local build:
 ```bash
-xattr -cr "/Applications/Webring Studio.app"
+xattr -cr "/Applications/Circle Studio.app"
 ```
 (Or right-click the app in Finder → **Open**.)
 
@@ -97,8 +97,8 @@ Outputs in `release/`:
   ```
 - **Or running the AppImage directly:**
   ```bash
-  chmod +x ./release/Webring\ Studio-*.AppImage
-  ./release/Webring\ Studio-*.AppImage
+  chmod +x ./release/Circle\ Studio-*.AppImage
+  ./release/Circle\ Studio-*.AppImage
   ```
   If FUSE 2 isn't installed on Arch/Omarchy, either install `fuse2` or run with `--appimage-extract-and-run`.
 - **Native Wayland (Hyprland):** Launch with Wayland auto-detection for crisp HiDPI scaling on Hyprland:
