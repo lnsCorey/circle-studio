@@ -5706,8 +5706,8 @@ export const App: React.FC = () => {
                 <h2 className="text-2xl font-bold">Friends &amp; Your Circle</h2>
                 <p className="text-sm text-slate-400 mt-1">
                   Adding a public site starts as one-way <strong>Following</strong> (public posts only).
-                  Complete a signed <strong>Friend Handshake</strong> to become <strong>Mutual Friends</strong>{' '}
-                  and unlock end-to-end encrypted 🔒 <strong>Friends-Only</strong> posts on static sites.
+                  Complete a signed <strong>Friend Handshake</strong> to become <strong>Friends</strong>,
+                  unlock end-to-end encrypted 🔒 <strong>Friends-Only</strong> posts on static sites, and add them to <strong>Your Circle</strong>.
                 </p>
                 <div className="mt-3 p-3 rounded-xl bg-slate-900/80 border border-slate-800 flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
                   <input
@@ -5746,11 +5746,11 @@ export const App: React.FC = () => {
                             copied,
                           });
                           notify(
-                            `Mutual Friend handshake accepted with ${res.friend.displayName}! Send them the signed accept link to complete both sides.`
+                            `Friend handshake accepted with ${res.friend.displayName}! Send them the signed accept link to complete both sides.`
                           );
                         } else {
                           setHandshakeReplyLink('');
-                          notify(`Mutual Friend handshake completed with ${res.friend.displayName}!`);
+                          notify(`Friend handshake completed with ${res.friend.displayName}!`);
                         }
                         await refreshStudioData();
                       } catch (err) {
@@ -5774,7 +5774,7 @@ export const App: React.FC = () => {
                 )}
                 {handshakeReplyLink && (
                   <div className="mt-2 p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/40 text-xs text-emerald-100 space-y-1.5">
-                    <p className="font-semibold">Send this signed accept link back to complete the mutual handshake:</p>
+                    <p className="font-semibold">Send this signed accept link back to complete the Friend handshake:</p>
                     <WebringShareBlock
                       uri={handshakeReplyLink}
                       markdownLabel={`Accepted Friend Handshake (${bundle.profile.displayName})`}
@@ -6102,11 +6102,11 @@ export const App: React.FC = () => {
                   className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4"
                 >
                   <h3 className="font-bold text-base flex items-center gap-2">
-                    <UserPlus className="w-4 h-4 text-emerald-400" /> Add Friend Profile Site
+                    <UserPlus className="w-4 h-4 text-emerald-400" /> Follow a Person&apos;s Site
                   </h3>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs text-slate-400 mb-1">Friend's Website URL</label>
+                      <label className="block text-xs text-slate-400 mb-1">Person&apos;s Website URL</label>
                       <input
                         type="text"
                         required
@@ -6182,7 +6182,7 @@ export const App: React.FC = () => {
                     type="submit"
                     className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-700 text-white font-semibold text-xs"
                   >
-                    + Add Friend to Local Ring
+                    + Follow Person
                   </button>
                 </form>
                 </div>
@@ -6968,7 +6968,7 @@ export const App: React.FC = () => {
                                 }`}
                               >
                                 {friend.connectionState === 'friend'
-                                  ? '🤝 Mutual Friend · E2EE Ready'
+                                  ? '🤝 Friend · E2EE Ready'
                                   : friend.connectionState === 'pending_out'
                                     ? '⏳ Friend Request Sent'
                                     : friend.connectionState === 'pending_in'
@@ -6989,8 +6989,15 @@ export const App: React.FC = () => {
                         <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-800">
                           <button
                             type="button"
+                            disabled={!friend.inCircle && friend.connectionState !== 'friend'}
                             onClick={async () => {
                               const nextInCircle = !friend.inCircle;
+                              if (nextInCircle && friend.connectionState !== 'friend') {
+                                notify(
+                                  `Complete a Friend Handshake with ${friend.displayName} before adding them to Your Circle.`
+                                );
+                                return;
+                              }
                               await window.studioApi?.setFriendCircle?.(friend.id, nextInCircle);
                               await refreshStudioData();
                               notify(
@@ -6999,12 +7006,16 @@ export const App: React.FC = () => {
                                   : `Removed ${friend.displayName} from Your Circle.`
                               );
                             }}
-                            className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition ${
+                            className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition disabled:opacity-45 disabled:cursor-not-allowed ${
                               friend.inCircle
                                 ? 'bg-indigo-600/25 border-indigo-500/50 text-indigo-200 hover:bg-indigo-600/35'
                                 : 'bg-slate-800 border-transparent hover:bg-slate-700 text-slate-200'
                             }`}
-                            title="Include this friend in Your Circle (inner circle feed filter)"
+                            title={
+                              !friend.inCircle && friend.connectionState !== 'friend'
+                                ? 'Complete a Friend Handshake first before adding to Your Circle'
+                                : 'Include this friend in Your Circle (inner circle feed filter)'
+                            }
                           >
                             {friend.inCircle ? '★ In Circle' : '☆ Add to Circle'}
                           </button>
@@ -12292,49 +12303,53 @@ git push -u origin main --force`}
                 <div className="space-y-6">
                   <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
                     <div className="border-b border-slate-800 pb-4">
-                      <h3 className="text-xl font-bold">Friends &amp; Your Circle</h3>
+                      <h3 className="text-xl font-bold">Following, Friends &amp; Your Circle</h3>
                       <p className="text-xs text-slate-400 mt-1">
-                        Circle Studio connects you directly to <strong>Friends</strong> whose static sites
-                        you follow, and lets you organize closer connections into <strong>Your Circle</strong>.
+                        Circle Studio organizes your connections into three clear tiers:{' '}
+                        <strong>Following</strong> (public sites you read), <strong>Friends</strong> (people
+                        you&apos;ve completed a two-way handshake with), and <strong>Your Circle</strong> (the
+                        closest Friends you promote to your inner circle).
                       </p>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                       <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-                        <h4 className="font-bold text-sm text-indigo-300">Adding Friends &amp; Direct Sync</h4>
+                        <h4 className="font-bold text-sm text-indigo-300">Following &amp; Direct Sync</h4>
                         <ol className="list-decimal list-inside space-y-1 text-slate-300">
-                          <li>Open <strong>People / Friends</strong> and paste a friend&apos;s site URL.</li>
+                          <li>Open <strong>People</strong> and paste a person&apos;s site URL to follow them.</li>
                           <li>
                             Circle Studio fetches their <code>did.json</code> and signed{' '}
                             <code>manifest.json</code>, pinning their Ed25519 public key locally.
                           </li>
                           <li>
                             Click <strong>Sync All</strong> (or let Auto-Sync run) to pull their latest
-                            signed posts and albums directly into your local Neighborhood Feed.
+                            public posts and albums directly into your local Neighborhood Feed.
                           </li>
                         </ol>
                         <p className="text-slate-400">
-                          Everything is peer-to-peer over static files—no central server sits between you
-                          and your friends. You can mark any friend as <strong>Visible</strong>,{' '}
-                          <strong>Muted</strong>, or <strong>Blocked</strong> at any time.
+                          Everything is peer-to-peer over static files—no central server sits between you.
+                          You can mark anyone as <strong>Visible</strong>, <strong>Muted</strong>, or{' '}
+                          <strong>Blocked</strong> at any time.
                         </p>
                       </div>
 
                       <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-                        <h4 className="font-bold text-sm text-emerald-300">Your Circle &amp; Friends-Only Posts</h4>
+                        <h4 className="font-bold text-sm text-emerald-300">Friends &amp; Your Circle</h4>
                         <ul className="list-disc list-inside space-y-1 text-slate-300">
                           <li>
-                            <strong>Your Circle:</strong> highlight closer friends so their updates and
-                            profiles are always easy to reach without algorithmic ranking.
+                            <strong>Friends:</strong> complete a signed two-way <strong>Friend Handshake</strong>{' '}
+                            so both sides exchange encryption keys and unlock <strong>Friends-Only 🔒</strong>{' '}
+                            end-to-end encrypted posts.
                           </li>
                           <li>
-                            <strong>Mutual Friends:</strong> when both you and a friend list each other,
-                            Circle Studio marks the connection <strong>↔ Mutual</strong>.
+                            <strong>Your Circle:</strong> once someone is a <strong>Friend</strong>, you can
+                            promote them to <strong>★ In Circle</strong> so your closest people are always one
+                            click away in your feed.
                           </li>
                           <li>
                             <strong>Encrypted Friends-Only Feed:</strong> posts marked{' '}
-                            <em>Friends Only</em> are end-to-end encrypted for your mutual friends&apos;
-                            keys before export and are never cross-posted publicly.
+                            <em>Friends Only</em> are encrypted on your computer for your Friends&apos; keys
+                            before export and are never cross-posted publicly.
                           </li>
                         </ul>
                       </div>

@@ -363,7 +363,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   const filterChips: Array<{ id: DashboardFriendFilter; label: string; count: number }> = [
     { id: 'all', label: 'All', count: kpis.totalFriends },
-    { id: 'mutual', label: 'Mutual', count: kpis.mutualFriends },
+    { id: 'mutual', label: 'Friends', count: kpis.mutualFriends },
     { id: 'public', label: 'Public', count: kpis.publicFriends },
     { id: 'private', label: 'Private', count: kpis.privateFriends },
     { id: 'circle', label: 'Circle', count: friendRows.filter((r) => r.inCircle).length },

@@ -55,7 +55,7 @@ export const STUDIO_COPY = {
   friendsOnly: {
     simple: 'Friends Only 🔒',
     advanced: 'Friends-Only (E2EE)',
-    explain: 'Scrambled with private keys so only mutual friends you have accepted can read it.',
+    explain: 'Scrambled with private keys so only Friends you have completed a handshake with can read it.',
   },
   muteAction: {
     simple: 'Hide from My Feed',

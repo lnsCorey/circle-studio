@@ -1614,7 +1614,14 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('studio:set-friend-circle', (_e, friendId: string, inCircle: boolean) => {
-    const friend = personaManager.getActiveContext().db.setFriendInCircle(friendId, Boolean(inCircle));
+    const db = personaManager.getActiveContext().db;
+    if (Boolean(inCircle)) {
+      const existing = db.getFriends().find((f) => f.id === friendId);
+      if (existing && existing.connectionState !== 'friend') {
+        throw new Error('Complete a Friend Handshake with this person before adding them to Your Circle.');
+      }
+    }
+    const friend = db.setFriendInCircle(friendId, Boolean(inCircle));
     noteActiveChange('friend');
     return friend;
   });

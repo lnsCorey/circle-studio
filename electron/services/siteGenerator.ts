@@ -2176,7 +2176,7 @@ ${AVATAR_PAGE_SCRIPT}
             </div>
             <div class="flex flex-wrap gap-2 shrink-0">
               <a href="\${buildDeepLink('friend', profile.siteUrl, profile.displayName, profile.avatarUrl)}" class="accent-solid px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow">
-                + Add to Friend Ring
+                + Follow
               </a>
               <a href="./api/manifest.json" target="_blank" rel="noopener noreferrer" class="px-3 py-2 rounded-xl card-surface text-xs font-mono hover:opacity-80">
                 JSON API
