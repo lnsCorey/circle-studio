@@ -2071,7 +2071,7 @@ ${AVATAR_PAGE_SCRIPT}
         return '<div class="max-w-3xl mx-auto">' +
           '<nav aria-label="Breadcrumb" class="mb-5 flex items-center justify-between gap-4">' +
             back +
-            '<a href="' + buildDeepLink('friend', profile.siteUrl, profile.displayName, profile.avatarUrl) + '" class="accent-solid px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs">+ Add to Friend Ring</a>' +
+            '<a href="' + buildDeepLink('friend', profile.siteUrl, profile.displayName, profile.avatarUrl) + '" class="accent-solid px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs">Follow+</a>' +
           '</nav>' +
           '<article class="card-surface rounded-2xl p-6 sm:p-8 shadow-xl">' +
             '<header class="flex items-center gap-3 pb-4 mb-5 border-b border-white/10">' +
@@ -2176,7 +2176,7 @@ ${AVATAR_PAGE_SCRIPT}
             </div>
             <div class="flex flex-wrap gap-2 shrink-0">
               <a href="\${buildDeepLink('friend', profile.siteUrl, profile.displayName, profile.avatarUrl)}" class="accent-solid px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow">
-                + Follow
+                Follow+
               </a>
               <a href="./api/manifest.json" target="_blank" rel="noopener noreferrer" class="px-3 py-2 rounded-xl card-surface text-xs font-mono hover:opacity-80">
                 JSON API
@@ -2367,7 +2367,7 @@ ${AVATAR_PAGE_SCRIPT}
           const targetUrl = params.get('targetUrl') || profile.siteUrl || window.location.href;
           const title = params.get('title') || profile.displayName || '';
           const actionLabels = {
-            friend: 'Add to Friend Ring',
+            friend: 'Follow Site',
             like: 'Like Post',
             comment: 'Reply to Post',
             share: 'Share Post',

@@ -351,7 +351,7 @@ export function renderTemplatePage(ctx: any): string {
   const stats = (pairs: Array<[number, string]>) =>
     '<div class="tpl-stats">' + pairs.map((p) => '<span><b>' + p[0] + '</b> ' + esc(p[1]) + '</span>').join('') + '</div>';
   const addFriend = (cls: string) =>
-    '<a href="' + link('friend', profile.siteUrl, profile.displayName, profile.avatarUrl) + '" class="tpl-btn ' + cls + '">+ Follow</a>';
+    '<a href="' + link('friend', profile.siteUrl, profile.displayName, profile.avatarUrl) + '" class="tpl-btn ' + cls + '">Follow+</a>';
   const jsonLink = '<a href="./api/manifest.json" target="_blank" rel="noopener noreferrer" class="tpl-btn tpl-btn-ghost">JSON API</a>';
   const interests = (profile.interests || []).length
     ? '<div class="flex flex-wrap gap-1.5 mt-2">' + profile.interests.map((t: string) => '<span class="tpl-chip">#' + esc(t) + '</span>').join('') + '</div>'
