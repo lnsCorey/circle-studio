@@ -60,6 +60,7 @@ export const TEMPLATE_CSS = String.raw`
     .tpl-avatar { border-radius: 9999px; object-fit: cover; flex-shrink: 0; }
     .profile-avatar-link { display: inline-block; line-height: 0; flex-shrink: 0; }
     .profile-banner-link { display: block; width: 100%; height: 100%; line-height: 0; }
+    .profile-banner-link picture { display: block; width: 100%; height: 100%; }
     .tpl-chip { font-size: 0.7rem; padding: 0.1rem 0.5rem; border-radius: 9999px; background: color-mix(in srgb, var(--accent, var(--tpl-accent)) 15%, transparent); color: var(--accent, var(--tpl-accent)); font-weight: 600; word-break: break-all; }
     .tpl-tabs { display: flex; gap: 0.25rem; overflow-x: auto; border-top: 1px solid var(--tpl-line); padding: 0.25rem 1rem; }
     .tpl-tabs a { padding: 0.6rem 0.9rem; font-weight: 600; font-size: 0.9rem; white-space: nowrap; border-bottom: 3px solid transparent; opacity: 0.75; }
@@ -341,9 +342,14 @@ export function renderTemplatePage(ctx: any): string {
     profile.avatarUrl
       ? '<a href="' + safeUrl(profile.avatarUrl) + '" target="_blank" rel="noopener noreferrer" data-lightbox data-lightbox-title="' + name + ' — Profile Photo" aria-label="View ' + name + ' profile photo" class="profile-avatar-link"><img src="' + safeUrl(profile.avatarUrl) + '" alt="' + name + '" class="profile-avatar tpl-avatar ' + cls + '" /></a>'
       : '';
+  const effectiveBannerUrl = profile.bannerUrl || profile.mobileBannerUrl || '';
   const banner = (cls: string) =>
-    profile.bannerUrl
-      ? '<div class="profile-banner ' + cls + '"><a href="' + safeUrl(profile.bannerUrl) + '" target="_blank" rel="noopener noreferrer" data-lightbox data-lightbox-title="' + name + ' — Banner Image" aria-label="View ' + name + ' banner image" class="profile-banner-link"><img src="' + safeUrl(profile.bannerUrl) + '" alt="' + name + ' banner" /></a></div>'
+    effectiveBannerUrl
+      ? '<div class="profile-banner ' + cls + '"><a href="' + safeUrl(effectiveBannerUrl) + '" target="_blank" rel="noopener noreferrer" data-lightbox data-lightbox-src="' + safeUrl(effectiveBannerUrl) + '"' + (profile.mobileBannerUrl ? ' data-lightbox-mobile-src="' + safeUrl(profile.mobileBannerUrl) + '"' : '') + ' data-lightbox-title="' + name + ' — Banner Image" aria-label="View ' + name + ' banner image" class="profile-banner-link">' +
+        (profile.bannerUrl && profile.mobileBannerUrl
+          ? '<picture><source media="(max-width: 640px)" srcset="' + safeUrl(profile.mobileBannerUrl) + '" /><img src="' + safeUrl(profile.bannerUrl) + '" alt="' + name + ' banner" /></picture>'
+          : '<img src="' + safeUrl(effectiveBannerUrl) + '" alt="' + name + ' banner" />') +
+        '</a></div>'
       : '';
   const photoCount = ctx.albums.reduce((n: number, a: any) => n + (a.photos || []).length, 0);
   const postCount = ctx.items.length;
@@ -596,7 +602,7 @@ export function renderTemplatePage(ctx: any): string {
     : '';
 
   if (shell === 'sidebar') {
-    const hasBannerAndAvatar = Boolean(profile.bannerUrl && profile.avatarUrl);
+    const hasBannerAndAvatar = Boolean(effectiveBannerUrl && profile.avatarUrl);
     const header =
       '<div class="card-surface rounded-xl overflow-hidden">' + banner('fp-cover') +
       '<div class="fp-id' + (hasBannerAndAvatar ? ' fp-id-overlap' : '') + '">' + avatar('') +
@@ -637,7 +643,7 @@ export function renderTemplatePage(ctx: any): string {
 
   if (shell === 'rails') {
     const hasRightRail = Boolean(ctx.webringBars || asideHtml);
-    const hasBannerAndAvatar = Boolean(profile.bannerUrl && profile.avatarUrl);
+    const hasBannerAndAvatar = Boolean(effectiveBannerUrl && profile.avatarUrl);
     const left =
       '<nav class="xs-left" data-region="nav"><span class="xs-mark">' + logoImg('wr-site-logo-lg') + '</span>' +
       rendered.map((r: any) => '<a class="xs-nav" href="#' + r.id + '">' + esc(typeof r.block.title === 'string' && r.block.title ? r.block.title : BLOCK_TABS[r.block.type] || r.block.type) + '</a>').join('') +

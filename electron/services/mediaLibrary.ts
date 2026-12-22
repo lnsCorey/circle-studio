@@ -41,8 +41,8 @@ export interface ImportedMedia {
 
 const PUBLISHED_PREFIX = 'media/';
 
-export type ProfileImageKind = 'avatar' | 'banner';
-const PROFILE_IMAGE_MAX_SIDE: Record<ProfileImageKind, number> = { avatar: 800, banner: 2048 };
+export type ProfileImageKind = 'avatar' | 'banner' | 'mobileBanner';
+const PROFILE_IMAGE_MAX_SIDE: Record<ProfileImageKind, number> = { avatar: 800, banner: 2048, mobileBanner: 1200 };
 const MAX_SOURCE_BYTES = 200 * 1024 * 1024;
 
 export function sha256Hex(buffer: Buffer): string {
@@ -229,7 +229,7 @@ export interface MediaLibraryDb {
   getLocalMediaReferences(): { urls: Set<string>; originals: Set<string> };
   getLegacyLocalPhotos(): Array<{ id: string; albumId: string; url: string }>;
   getPhotoAlbumId(photoId: string): string | undefined;
-  updateProfile(updates: { avatarUrl?: string; bannerUrl?: string }): unknown;
+  updateProfile(updates: { avatarUrl?: string; bannerUrl?: string; mobileBannerUrl?: string }): unknown;
   /** Saved posts' images: kept by clean-up, never published. */
   getSavedMediaReferences?(): Set<string>;
 }
@@ -288,7 +288,13 @@ export async function setProfileImageFromFile(
   file: string
 ): Promise<string> {
   const url = await library.importProfileImage(file, kind);
-  db.updateProfile(kind === 'avatar' ? { avatarUrl: url } : { bannerUrl: url });
+  db.updateProfile(
+    kind === 'avatar'
+      ? { avatarUrl: url }
+      : kind === 'mobileBanner'
+        ? { mobileBannerUrl: url }
+        : { bannerUrl: url }
+  );
   cleanUpLibrary(db, library);
   return url;
 }

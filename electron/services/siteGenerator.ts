@@ -2112,7 +2112,8 @@ ${AVATAR_PAGE_SCRIPT}
           webringBars, headerAdHtml, inFeedAdHtml, footerAdHtml, footerHtml, olderPostsHtml, archiveView, webringLogoUrl
         });
       } else {
-        const stackHasBannerAndAvatar = Boolean(profile.bannerUrl && profile.avatarUrl);
+        const effectiveBannerUrl = profile.bannerUrl || profile.mobileBannerUrl || '';
+        const stackHasBannerAndAvatar = Boolean(effectiveBannerUrl && profile.avatarUrl);
         const stackRawHandle = String(profile.handle || '').trim();
         const stackHandle = stackRawHandle ? (stackRawHandle.startsWith('@') ? stackRawHandle : '@' + stackRawHandle) : '';
         const stackHasMeta = Boolean(profile.location || profile.atprotoHandle || (profile.customLinks && profile.customLinks.length));
@@ -2159,7 +2160,7 @@ ${AVATAR_PAGE_SCRIPT}
         root.innerHTML = \`
         \${webringBars}
         <div class="card-surface rounded-2xl overflow-hidden mb-8 shadow-xl">
-          \${profile.bannerUrl ? \`<div class="profile-banner h-44 sm:h-60 w-full overflow-hidden bg-slate-800"><a href="\${safeUrl(profile.bannerUrl)}" target="_blank" rel="noopener noreferrer" data-lightbox data-lightbox-title="\${esc(profile.displayName)} — Banner Image" aria-label="View \${esc(profile.displayName)} banner image" class="block w-full h-full"><img src="\${safeUrl(profile.bannerUrl)}" alt="\${esc(profile.displayName)} banner" class="w-full h-full object-cover" /></a></div>\` : ''}
+          \${effectiveBannerUrl ? \`<div class="profile-banner h-44 sm:h-60 w-full overflow-hidden bg-slate-800"><a href="\${safeUrl(effectiveBannerUrl)}" target="_blank" rel="noopener noreferrer" data-lightbox data-lightbox-src="\${safeUrl(effectiveBannerUrl)}"\${profile.mobileBannerUrl ? \` data-lightbox-mobile-src="\${safeUrl(profile.mobileBannerUrl)}"\` : ''} data-lightbox-title="\${esc(profile.displayName)} — Banner Image" aria-label="View \${esc(profile.displayName)} banner image" class="block w-full h-full">\${profile.bannerUrl && profile.mobileBannerUrl ? \`<picture class="block w-full h-full"><source media="(max-width: 640px)" srcset="\${safeUrl(profile.mobileBannerUrl)}" /><img src="\${safeUrl(profile.bannerUrl)}" alt="\${esc(profile.displayName)} banner" class="w-full h-full object-cover" /></picture>\` : \`<img src="\${safeUrl(effectiveBannerUrl)}" alt="\${esc(profile.displayName)} banner" class="w-full h-full object-cover" />\`}</a></div>\` : ''}
           <div class="p-5 sm:p-8 flex flex-col sm:flex-row sm:items-end justify-between gap-5 \${stackHasBannerAndAvatar ? '-mt-14 sm:-mt-16' : ''}">
             <div class="flex flex-col sm:flex-row sm:items-end gap-4 sm:gap-5 min-w-0">
               \${profile.avatarUrl ? \`<a href="\${safeUrl(profile.avatarUrl)}" target="_blank" rel="noopener noreferrer" data-lightbox data-lightbox-title="\${esc(profile.displayName)} — Profile Photo" aria-label="View \${esc(profile.displayName)} profile photo" class="inline-block shrink-0 leading-none"><img src="\${safeUrl(profile.avatarUrl)}" alt="\${esc(profile.displayName)}" class="profile-avatar w-24 h-24 sm:w-28 sm:h-28 rounded-2xl object-cover border-4 border-slate-900 shadow-lg bg-slate-800 shrink-0" /></a>\` : ''}

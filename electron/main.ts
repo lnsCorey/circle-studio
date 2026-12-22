@@ -1355,7 +1355,11 @@ function registerIpcHandlers() {
     }
     const profile = ctx.db.updateProfile(updates, { allowPlaintext: options?.allowPlaintext === true });
     // A replaced profile photo or banner that was uploaded to the library is deleted here
-    if (updates && typeof updates === 'object' && ('avatarUrl' in updates || 'bannerUrl' in updates)) {
+    if (
+      updates &&
+      typeof updates === 'object' &&
+      ('avatarUrl' in updates || 'bannerUrl' in updates || 'mobileBannerUrl' in updates)
+    ) {
       cleanUpLibrary(ctx.db, ctx.mediaLibrary);
     }
     if (
@@ -1369,8 +1373,8 @@ function registerIpcHandlers() {
   });
 
   // Upload a local image as the profile photo or banner (picked here, or dropped in Studio)
-  ipcMain.handle('studio:profile-set-image', async (_e, kind: 'avatar' | 'banner', filePath?: string) => {
-    if (kind !== 'avatar' && kind !== 'banner') throw new Error('Unknown profile image.');
+  ipcMain.handle('studio:profile-set-image', async (_e, kind: 'avatar' | 'banner' | 'mobileBanner', filePath?: string) => {
+    if (kind !== 'avatar' && kind !== 'banner' && kind !== 'mobileBanner') throw new Error('Unknown profile image.');
     let file = filePath;
     if (!file) {
       if (!mainWindow) return null;

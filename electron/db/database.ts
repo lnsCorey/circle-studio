@@ -1738,7 +1738,10 @@ export class StudioDatabase {
       ['note', "TEXT NOT NULL DEFAULT ''"],
       ['nonce', "TEXT NOT NULL DEFAULT ''"],
     ]);
-    addColumns('profile', [['is_agent', 'INTEGER NOT NULL DEFAULT 0']]);
+    addColumns('profile', [
+      ['is_agent', 'INTEGER NOT NULL DEFAULT 0'],
+      ['mobile_banner_url', "TEXT NOT NULL DEFAULT ''"],
+    ]);
 
     // Site Design: look & feel options and the page's content blocks (JSON; empty = defaults)
     const profileColumns = this.db.prepare('PRAGMA table_info(profile)').all() as Array<{ name: string }>;
@@ -2647,6 +2650,7 @@ export class StudioDatabase {
       location: String(row.location || ''),
       avatarUrl: String(row.avatar_url || ''),
       bannerUrl: String(row.banner_url || ''),
+      mobileBannerUrl: String(row.mobile_banner_url || ''),
       interests: JSON.parse(String(row.interests_json || '[]')),
       ...((() => {
         const now = parseStoredJson<ProfileNow>(row.now_json, ProfileNowSchema);
@@ -4045,6 +4049,7 @@ export class StudioDatabase {
   ): ProfileDocument {
     assertAllowedMediaReference(updates.avatarUrl, 'profile picture');
     assertAllowedMediaReference(updates.bannerUrl, 'banner');
+    assertAllowedMediaReference(updates.mobileBannerUrl, 'mobile banner');
     for (const field of SECRET_PUBLISH_FIELDS) {
       const incoming = updates.publishSettings?.[field];
       if (incoming !== STORED_SECRET_PLACEHOLDER) this.assertSecretCanBeStored(incoming, options);
@@ -4100,6 +4105,7 @@ export class StudioDatabase {
           location = ?,
           avatar_url = ?,
           banner_url = ?,
+          mobile_banner_url = ?,
           interests_json = ?,
           custom_links_json = ?,
           theme = ?,
@@ -4121,6 +4127,7 @@ export class StudioDatabase {
         updates.location ?? current.location,
         updates.avatarUrl ?? current.avatarUrl,
         updates.bannerUrl ?? current.bannerUrl,
+        updates.mobileBannerUrl ?? current.mobileBannerUrl ?? '',
         JSON.stringify(updates.interests ?? current.interests),
         JSON.stringify(updates.customLinks ?? current.customLinks),
         updates.theme ?? current.theme,
@@ -4475,6 +4482,7 @@ export class StudioDatabase {
       ...(this.db.prepare("SELECT cover_url AS u FROM albums WHERE cover_url LIKE 'media/%'").all() as Array<{ u: string }>),
       ...(this.db.prepare("SELECT avatar_url AS u FROM profile WHERE avatar_url LIKE 'media/%'").all() as Array<{ u: string }>),
       ...(this.db.prepare("SELECT banner_url AS u FROM profile WHERE banner_url LIKE 'media/%'").all() as Array<{ u: string }>),
+      ...(this.db.prepare("SELECT mobile_banner_url AS u FROM profile WHERE mobile_banner_url LIKE 'media/%'").all() as Array<{ u: string }>),
       ...(this.db.prepare("SELECT banner_url AS u FROM hosted_rings WHERE banner_url LIKE 'media/%'").all() as Array<{ u: string }>),
     ];
     for (const { u } of others) urls.add(u);
@@ -7572,6 +7580,7 @@ export class StudioDatabase {
       location: rawProfile.location,
       avatarUrl: rawProfile.avatarUrl,
       bannerUrl: rawProfile.bannerUrl,
+      mobileBannerUrl: rawProfile.mobileBannerUrl || '',
       interests: rawProfile.interests,
       ...(rawProfile.now ? { now: rawProfile.now } : {}),
       customLinks: rawProfile.customLinks,

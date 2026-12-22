@@ -189,6 +189,7 @@ import {
   Globe,
   Heart,
   ImagePlus,
+  Info,
   Layers,
   LayoutDashboard,
   Link2,
@@ -811,7 +812,7 @@ declare global {
         filePaths?: string[]
       ) => Promise<{ added: string[]; failed: Array<{ file: string; error: string }> }>;
       importImage: () => Promise<{ url: string; fileName: string } | null>;
-      setProfileImage: (kind: 'avatar' | 'banner', filePath?: string) => Promise<{ url: string } | null>;
+      setProfileImage: (kind: 'avatar' | 'banner' | 'mobileBanner', filePath?: string) => Promise<{ url: string } | null>;
       replacePhoto: (photoId: string) => Promise<{ replaced: boolean }>;
       updatePhoto: (photoId: string, updates: { caption?: string; altText?: string; tags?: string[] }) => Promise<unknown>;
       movePhoto: (photoId: string, direction: 'up' | 'down') => Promise<unknown>;
@@ -1633,6 +1634,8 @@ export const App: React.FC = () => {
   const [location, setLocation] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
   const [bannerUrl, setBannerUrl] = useState('');
+  const [mobileBannerUrl, setMobileBannerUrl] = useState('');
+  const [showBannerSizeInfo, setShowBannerSizeInfo] = useState(false);
   const [interestsInput, setInterestsInput] = useState('');
   const [theme, setTheme] = useState<ProfileTheme>('neo-webring');
   const [livePreviewUrl, setLivePreviewUrl] = useState('');
@@ -2270,6 +2273,7 @@ export const App: React.FC = () => {
     setLocation(p.location);
     setAvatarUrl(p.avatarUrl);
     setBannerUrl(p.bannerUrl);
+    setMobileBannerUrl(p.mobileBannerUrl || '');
     setInterestsInput((p.interests || []).join(', '));
     setTheme(p.theme);
     setLivePreviewUrl(data.previewUrl || '');
@@ -2607,7 +2611,7 @@ export const App: React.FC = () => {
 
   // Uploads are saved on the profile immediately; only this field changes, so other unsaved
   // edits in the form stay as they are
-  const handleUploadProfileImage = async (kind: 'avatar' | 'banner', filePath?: string) => {
+  const handleUploadProfileImage = async (kind: 'avatar' | 'banner' | 'mobileBanner', filePath?: string) => {
     if (!window.studioApi) return;
     try {
       const result = await window.studioApi.setProfileImage(kind, filePath);
@@ -2615,11 +2619,20 @@ export const App: React.FC = () => {
       if (kind === 'avatar') {
         setAvatarUrl(result.url);
         setPersonas((prev) => prev.map((p) => (p.id === activePersonaId ? { ...p, avatarUrl: result.url } : p)));
+      } else if (kind === 'mobileBanner') {
+        setMobileBannerUrl(result.url);
       } else {
         setBannerUrl(result.url);
       }
-      setBundle((prev) => (prev ? { ...prev, profile: { ...prev.profile, [kind === 'avatar' ? 'avatarUrl' : 'bannerUrl']: result.url } } : prev));
-      notify(kind === 'avatar' ? 'Profile photo uploaded and saved.' : 'Banner image uploaded and saved.');
+      const fieldKey = kind === 'avatar' ? 'avatarUrl' : kind === 'mobileBanner' ? 'mobileBannerUrl' : 'bannerUrl';
+      setBundle((prev) => (prev ? { ...prev, profile: { ...prev.profile, [fieldKey]: result.url } } : prev));
+      notify(
+        kind === 'avatar'
+          ? 'Profile photo uploaded and saved.'
+          : kind === 'mobileBanner'
+            ? 'Mobile banner image uploaded and saved.'
+            : 'Desktop banner image uploaded and saved.'
+      );
     } catch (err) {
       notify(`Couldn't use that image: ${err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(err)}`);
     }
@@ -2639,6 +2652,7 @@ export const App: React.FC = () => {
       location,
       avatarUrl,
       bannerUrl,
+      mobileBannerUrl,
       interests: interestsInput
         .split(',')
         .map((s) => s.trim())
@@ -5382,7 +5396,7 @@ export const App: React.FC = () => {
                   </label>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-4">
                   <ProfileImagePicker
                     kind="avatar"
                     label="Profile Photo"
@@ -5394,16 +5408,79 @@ export const App: React.FC = () => {
                     onUpload={(filePath) => handleUploadProfileImage('avatar', filePath)}
                   />
 
-                  <ProfileImagePicker
-                    kind="banner"
-                    label="Banner Image"
-                    value={bannerUrl}
-                    savedValue={bundle.profile.bannerUrl || ''}
-                    albums={bundle.albums.albums}
-                    mediaSrc={mediaSrc}
-                    onChange={setBannerUrl}
-                    onUpload={(filePath) => handleUploadProfileImage('banner', filePath)}
-                  />
+                  <div className="rounded-xl bg-slate-950/60 border border-slate-800 p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+                        Banner Images (Responsive Desktop &amp; Mobile)
+                      </span>
+                      <button
+                        type="button"
+                        aria-expanded={showBannerSizeInfo}
+                        aria-controls="banner-sizing-guide"
+                        onClick={() => setShowBannerSizeInfo((v) => !v)}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-indigo-300 transition"
+                        title="Recommended banner dimensions for desktop and mobile screens"
+                      >
+                        <Info className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Banner Sizing Guide</span>
+                      </button>
+                    </div>
+
+                    {showBannerSizeInfo && (
+                      <div
+                        id="banner-sizing-guide"
+                        className="rounded-xl bg-indigo-950/35 border border-indigo-500/30 p-3.5 text-xs text-slate-200 space-y-2"
+                      >
+                        <p className="font-semibold text-indigo-200">
+                          Recommended Banner Sizes (Zero-Crop Responsive Layouts)
+                        </p>
+                        <ul className="list-disc list-inside space-y-1 text-slate-300">
+                          <li>
+                            <strong>Desktop / Large Banner:</strong> <code>1500 × 500 px</code> (<strong>3:1</strong>{' '}
+                            panoramic). Keep important text, logos, or faces inside the center{' '}
+                            <code>900 × 400 px</code> safe zone.
+                          </li>
+                          <li>
+                            <strong>Mobile / Small Banner (Optional):</strong> <code>1200 × 600 px</code> (or{' '}
+                            <code>800 × 400 px</code>, <strong>2:1</strong> landscape). Automatically shown on
+                            phones and narrow screens (<code>≤ 640 px</code> wide) via native HTML{' '}
+                            <code>&lt;picture&gt;</code> so side edges aren&apos;t cut off.
+                          </li>
+                          <li>
+                            <strong>Single-image fallback:</strong> If you only upload a Desktop Banner, Circle
+                            Studio uses it across all screen sizes with automatic center-crop.
+                          </li>
+                        </ul>
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <ProfileImagePicker
+                        kind="banner"
+                        label="Desktop / Large Banner (3:1)"
+                        value={bannerUrl}
+                        savedValue={bundle.profile.bannerUrl || ''}
+                        albums={bundle.albums.albums}
+                        mediaSrc={mediaSrc}
+                        onChange={setBannerUrl}
+                        onUpload={(filePath) => handleUploadProfileImage('banner', filePath)}
+                      />
+
+                      <ProfileImagePicker
+                        kind="banner"
+                        label="Mobile / Small Banner (2:1, Optional)"
+                        value={mobileBannerUrl}
+                        savedValue={bundle.profile.mobileBannerUrl || ''}
+                        albums={bundle.albums.albums}
+                        mediaSrc={mediaSrc}
+                        onChange={setMobileBannerUrl}
+                        onUpload={(filePath) => handleUploadProfileImage('mobileBanner', filePath)}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 
                   <div>
                     <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
