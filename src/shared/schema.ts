@@ -484,6 +484,8 @@ export const ProfileDocumentSchema = z.object({
   location: z.string().default(''),
   avatarUrl: z.string().default(''),
   bannerUrl: z.string().default(''),
+  /** Optional mobile-specific banner image (shown on screens <= 640px via <picture>). */
+  mobileBannerUrl: z.string().default(''),
   interests: z.array(z.string()).default([]),
   now: ProfileNowSchema.optional().catch(undefined),
   customLinks: z

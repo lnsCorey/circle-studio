@@ -18,7 +18,7 @@
 | `audience: 'friends'` (E2EE) | **Friends Only 🔒** | Scrambled with private keys so only mutual friends you've accepted can read it. |
 | `Mute` | **Hide from My Feed** | Quietly hides their posts from you. Nobody knows you hid them. |
 | `Block` | **Block** | Removes them from your feed, stops syncing them, removes their comments from your site, and revokes Friends-Only access. |
-| `Vault (.webring-vault)` | **Account Backup File** | An encrypted backup of your posts, friends, and signature key. |
+| `Vault (.circlestudio-vault)` | **Account Backup File** | An encrypted backup of your posts, friends, and signature key. |
 | `Seed Phrase` | **Recovery Words** | 12 or 24 words that restore your digital signature if you ever lose your computer. |
 | `MCP Server` (Simple) | **Connect an AI Assistant** | Lets an AI assistant help draft posts or organize your site with your approval. |
 

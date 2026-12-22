@@ -49,7 +49,7 @@ export interface HandshakeEncryptedBox {
 /**
  * Deterministically derives a domain-separated X25519 keyAgreement keypair from a persona's
  * Ed25519 PKCS#8 private key using HKDF-SHA256. Because it is derived from the same Ed25519 seed,
- * 12/24-word recovery phrases and .webring-vault backups recover both signing and encryption keys
+ * 12/24-word recovery phrases and .circlestudio-vault backups recover both signing and encryption keys
  * automatically, and rotating the Ed25519 key also rotates the X25519 key.
  */
 export function deriveX25519KeyPairFromEd25519(ed25519PrivateKeyPem: string): X25519KeyPair {

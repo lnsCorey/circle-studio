@@ -1355,7 +1355,11 @@ function registerIpcHandlers() {
     }
     const profile = ctx.db.updateProfile(updates, { allowPlaintext: options?.allowPlaintext === true });
     // A replaced profile photo or banner that was uploaded to the library is deleted here
-    if (updates && typeof updates === 'object' && ('avatarUrl' in updates || 'bannerUrl' in updates)) {
+    if (
+      updates &&
+      typeof updates === 'object' &&
+      ('avatarUrl' in updates || 'bannerUrl' in updates || 'mobileBannerUrl' in updates)
+    ) {
       cleanUpLibrary(ctx.db, ctx.mediaLibrary);
     }
     if (
@@ -1369,8 +1373,8 @@ function registerIpcHandlers() {
   });
 
   // Upload a local image as the profile photo or banner (picked here, or dropped in Studio)
-  ipcMain.handle('studio:profile-set-image', async (_e, kind: 'avatar' | 'banner', filePath?: string) => {
-    if (kind !== 'avatar' && kind !== 'banner') throw new Error('Unknown profile image.');
+  ipcMain.handle('studio:profile-set-image', async (_e, kind: 'avatar' | 'banner' | 'mobileBanner', filePath?: string) => {
+    if (kind !== 'avatar' && kind !== 'banner' && kind !== 'mobileBanner') throw new Error('Unknown profile image.');
     let file = filePath;
     if (!file) {
       if (!mainWindow) return null;
@@ -1614,7 +1618,14 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('studio:set-friend-circle', (_e, friendId: string, inCircle: boolean) => {
-    const friend = personaManager.getActiveContext().db.setFriendInCircle(friendId, Boolean(inCircle));
+    const db = personaManager.getActiveContext().db;
+    if (Boolean(inCircle)) {
+      const existing = db.getFriends().find((f) => f.id === friendId);
+      if (existing && existing.connectionState !== 'friend') {
+        throw new Error('Complete a Friend Handshake with this person before adding them to Your Circle.');
+      }
+    }
+    const friend = db.setFriendInCircle(friendId, Boolean(inCircle));
     noteActiveChange('friend');
     return friend;
   });
@@ -2401,16 +2412,16 @@ function registerIpcHandlers() {
     const stamp = new Date().toISOString().slice(0, 10);
     const result = await dialog.showSaveDialog({
       title: 'Export Encrypted Portable Recovery Vault',
-      defaultPath: `${slug}-${stamp}.webring-vault`,
-      filters: [{ name: 'Webring Recovery Vault', extensions: ['webring-vault'] }],
+      defaultPath: `${slug}-${stamp}.circlestudio-vault`,
+      filters: [{ name: 'Circle Studio Recovery Vault', extensions: ['circlestudio-vault'] }],
     });
     if (result.canceled || !result.filePath) return null;
     return result.filePath;
   });
   ipcMain.handle('studio:data-pick-vault-import', async () => {
     const result = await dialog.showOpenDialog({
-      title: 'Select Webring Recovery Vault (.webring-vault)',
-      filters: [{ name: 'Webring Recovery Vault', extensions: ['webring-vault'] }],
+      title: 'Select Circle Studio Recovery Vault (.circlestudio-vault)',
+      filters: [{ name: 'Circle Studio Recovery Vault', extensions: ['circlestudio-vault', 'webring-vault'] }],
       properties: ['openFile'],
     });
     if (result.canceled || !result.filePaths[0]) return null;

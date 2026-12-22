@@ -269,7 +269,12 @@ export function installPageEnhancements(ctx: any): { addItems: (items: any[]) =>
       : target.hasAttribute('data-photo-id')
         ? showPhoto(target.getAttribute('data-photo-id'))
         : showImage(
-            target.getAttribute('data-lightbox-src') || target.getAttribute('href') || '',
+            (target.getAttribute('data-lightbox-mobile-src') &&
+            typeof window !== 'undefined' &&
+            window.matchMedia &&
+            window.matchMedia('(max-width: 640px)').matches
+              ? target.getAttribute('data-lightbox-mobile-src')
+              : target.getAttribute('data-lightbox-src') || target.getAttribute('href')) || '',
             target.getAttribute('data-lightbox-title') || target.getAttribute('aria-label') || '',
             target.getAttribute('data-lightbox-alt') || ''
           );

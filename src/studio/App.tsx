@@ -189,6 +189,7 @@ import {
   Globe,
   Heart,
   ImagePlus,
+  Info,
   Layers,
   LayoutDashboard,
   Link2,
@@ -811,7 +812,7 @@ declare global {
         filePaths?: string[]
       ) => Promise<{ added: string[]; failed: Array<{ file: string; error: string }> }>;
       importImage: () => Promise<{ url: string; fileName: string } | null>;
-      setProfileImage: (kind: 'avatar' | 'banner', filePath?: string) => Promise<{ url: string } | null>;
+      setProfileImage: (kind: 'avatar' | 'banner' | 'mobileBanner', filePath?: string) => Promise<{ url: string } | null>;
       replacePhoto: (photoId: string) => Promise<{ replaced: boolean }>;
       updatePhoto: (photoId: string, updates: { caption?: string; altText?: string; tags?: string[] }) => Promise<unknown>;
       movePhoto: (photoId: string, direction: 'up' | 'down') => Promise<unknown>;
@@ -1633,6 +1634,8 @@ export const App: React.FC = () => {
   const [location, setLocation] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
   const [bannerUrl, setBannerUrl] = useState('');
+  const [mobileBannerUrl, setMobileBannerUrl] = useState('');
+  const [showBannerSizeInfo, setShowBannerSizeInfo] = useState(false);
   const [interestsInput, setInterestsInput] = useState('');
   const [theme, setTheme] = useState<ProfileTheme>('neo-webring');
   const [livePreviewUrl, setLivePreviewUrl] = useState('');
@@ -2270,6 +2273,7 @@ export const App: React.FC = () => {
     setLocation(p.location);
     setAvatarUrl(p.avatarUrl);
     setBannerUrl(p.bannerUrl);
+    setMobileBannerUrl(p.mobileBannerUrl || '');
     setInterestsInput((p.interests || []).join(', '));
     setTheme(p.theme);
     setLivePreviewUrl(data.previewUrl || '');
@@ -2607,7 +2611,7 @@ export const App: React.FC = () => {
 
   // Uploads are saved on the profile immediately; only this field changes, so other unsaved
   // edits in the form stay as they are
-  const handleUploadProfileImage = async (kind: 'avatar' | 'banner', filePath?: string) => {
+  const handleUploadProfileImage = async (kind: 'avatar' | 'banner' | 'mobileBanner', filePath?: string) => {
     if (!window.studioApi) return;
     try {
       const result = await window.studioApi.setProfileImage(kind, filePath);
@@ -2615,11 +2619,20 @@ export const App: React.FC = () => {
       if (kind === 'avatar') {
         setAvatarUrl(result.url);
         setPersonas((prev) => prev.map((p) => (p.id === activePersonaId ? { ...p, avatarUrl: result.url } : p)));
+      } else if (kind === 'mobileBanner') {
+        setMobileBannerUrl(result.url);
       } else {
         setBannerUrl(result.url);
       }
-      setBundle((prev) => (prev ? { ...prev, profile: { ...prev.profile, [kind === 'avatar' ? 'avatarUrl' : 'bannerUrl']: result.url } } : prev));
-      notify(kind === 'avatar' ? 'Profile photo uploaded and saved.' : 'Banner image uploaded and saved.');
+      const fieldKey = kind === 'avatar' ? 'avatarUrl' : kind === 'mobileBanner' ? 'mobileBannerUrl' : 'bannerUrl';
+      setBundle((prev) => (prev ? { ...prev, profile: { ...prev.profile, [fieldKey]: result.url } } : prev));
+      notify(
+        kind === 'avatar'
+          ? 'Profile photo uploaded and saved.'
+          : kind === 'mobileBanner'
+            ? 'Mobile banner image uploaded and saved.'
+            : 'Desktop banner image uploaded and saved.'
+      );
     } catch (err) {
       notify(`Couldn't use that image: ${err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(err)}`);
     }
@@ -2639,6 +2652,7 @@ export const App: React.FC = () => {
       location,
       avatarUrl,
       bannerUrl,
+      mobileBannerUrl,
       interests: interestsInput
         .split(',')
         .map((s) => s.trim())
@@ -5382,7 +5396,7 @@ export const App: React.FC = () => {
                   </label>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-4">
                   <ProfileImagePicker
                     kind="avatar"
                     label="Profile Photo"
@@ -5394,16 +5408,79 @@ export const App: React.FC = () => {
                     onUpload={(filePath) => handleUploadProfileImage('avatar', filePath)}
                   />
 
-                  <ProfileImagePicker
-                    kind="banner"
-                    label="Banner Image"
-                    value={bannerUrl}
-                    savedValue={bundle.profile.bannerUrl || ''}
-                    albums={bundle.albums.albums}
-                    mediaSrc={mediaSrc}
-                    onChange={setBannerUrl}
-                    onUpload={(filePath) => handleUploadProfileImage('banner', filePath)}
-                  />
+                  <div className="rounded-xl bg-slate-950/60 border border-slate-800 p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+                        Banner Images (Responsive Desktop &amp; Mobile)
+                      </span>
+                      <button
+                        type="button"
+                        aria-expanded={showBannerSizeInfo}
+                        aria-controls="banner-sizing-guide"
+                        onClick={() => setShowBannerSizeInfo((v) => !v)}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-indigo-300 transition"
+                        title="Recommended banner dimensions for desktop and mobile screens"
+                      >
+                        <Info className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Banner Sizing Guide</span>
+                      </button>
+                    </div>
+
+                    {showBannerSizeInfo && (
+                      <div
+                        id="banner-sizing-guide"
+                        className="rounded-xl bg-indigo-950/35 border border-indigo-500/30 p-3.5 text-xs text-slate-200 space-y-2"
+                      >
+                        <p className="font-semibold text-indigo-200">
+                          Recommended Banner Sizes (Zero-Crop Responsive Layouts)
+                        </p>
+                        <ul className="list-disc list-inside space-y-1 text-slate-300">
+                          <li>
+                            <strong>Desktop / Large Banner:</strong> <code>1500 × 500 px</code> (<strong>3:1</strong>{' '}
+                            panoramic). Keep important text, logos, or faces inside the center{' '}
+                            <code>900 × 400 px</code> safe zone.
+                          </li>
+                          <li>
+                            <strong>Mobile / Small Banner (Optional):</strong> <code>1200 × 600 px</code> (or{' '}
+                            <code>800 × 400 px</code>, <strong>2:1</strong> landscape). Automatically shown on
+                            phones and narrow screens (<code>≤ 640 px</code> wide) via native HTML{' '}
+                            <code>&lt;picture&gt;</code> so side edges aren&apos;t cut off.
+                          </li>
+                          <li>
+                            <strong>Single-image fallback:</strong> If you only upload a Desktop Banner, Circle
+                            Studio uses it across all screen sizes with automatic center-crop.
+                          </li>
+                        </ul>
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <ProfileImagePicker
+                        kind="banner"
+                        label="Desktop / Large Banner (3:1)"
+                        value={bannerUrl}
+                        savedValue={bundle.profile.bannerUrl || ''}
+                        albums={bundle.albums.albums}
+                        mediaSrc={mediaSrc}
+                        onChange={setBannerUrl}
+                        onUpload={(filePath) => handleUploadProfileImage('banner', filePath)}
+                      />
+
+                      <ProfileImagePicker
+                        kind="banner"
+                        label="Mobile / Small Banner (2:1, Optional)"
+                        value={mobileBannerUrl}
+                        savedValue={bundle.profile.mobileBannerUrl || ''}
+                        albums={bundle.albums.albums}
+                        mediaSrc={mediaSrc}
+                        onChange={setMobileBannerUrl}
+                        onUpload={(filePath) => handleUploadProfileImage('mobileBanner', filePath)}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 
                   <div>
                     <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
@@ -5706,8 +5783,8 @@ export const App: React.FC = () => {
                 <h2 className="text-2xl font-bold">Friends &amp; Your Circle</h2>
                 <p className="text-sm text-slate-400 mt-1">
                   Adding a public site starts as one-way <strong>Following</strong> (public posts only).
-                  Complete a signed <strong>Friend Handshake</strong> to become <strong>Mutual Friends</strong>{' '}
-                  and unlock end-to-end encrypted 🔒 <strong>Friends-Only</strong> posts on static sites.
+                  Complete a signed <strong>Friend Handshake</strong> to become <strong>Friends</strong>,
+                  unlock end-to-end encrypted 🔒 <strong>Friends-Only</strong> posts on static sites, and add them to <strong>Your Circle</strong>.
                 </p>
                 <div className="mt-3 p-3 rounded-xl bg-slate-900/80 border border-slate-800 flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
                   <input
@@ -5746,11 +5823,11 @@ export const App: React.FC = () => {
                             copied,
                           });
                           notify(
-                            `Mutual Friend handshake accepted with ${res.friend.displayName}! Send them the signed accept link to complete both sides.`
+                            `Friend handshake accepted with ${res.friend.displayName}! Send them the signed accept link to complete both sides.`
                           );
                         } else {
                           setHandshakeReplyLink('');
-                          notify(`Mutual Friend handshake completed with ${res.friend.displayName}!`);
+                          notify(`Friend handshake completed with ${res.friend.displayName}!`);
                         }
                         await refreshStudioData();
                       } catch (err) {
@@ -5774,7 +5851,7 @@ export const App: React.FC = () => {
                 )}
                 {handshakeReplyLink && (
                   <div className="mt-2 p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/40 text-xs text-emerald-100 space-y-1.5">
-                    <p className="font-semibold">Send this signed accept link back to complete the mutual handshake:</p>
+                    <p className="font-semibold">Send this signed accept link back to complete the Friend handshake:</p>
                     <WebringShareBlock
                       uri={handshakeReplyLink}
                       markdownLabel={`Accepted Friend Handshake (${bundle.profile.displayName})`}
@@ -6102,11 +6179,11 @@ export const App: React.FC = () => {
                   className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4"
                 >
                   <h3 className="font-bold text-base flex items-center gap-2">
-                    <UserPlus className="w-4 h-4 text-emerald-400" /> Add Friend Profile Site
+                    <UserPlus className="w-4 h-4 text-emerald-400" /> Follow a Person&apos;s Site
                   </h3>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs text-slate-400 mb-1">Friend's Website URL</label>
+                      <label className="block text-xs text-slate-400 mb-1">Person&apos;s Website URL</label>
                       <input
                         type="text"
                         required
@@ -6182,7 +6259,7 @@ export const App: React.FC = () => {
                     type="submit"
                     className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-700 text-white font-semibold text-xs"
                   >
-                    + Add Friend to Local Ring
+                    + Follow Person
                   </button>
                 </form>
                 </div>
@@ -6968,7 +7045,7 @@ export const App: React.FC = () => {
                                 }`}
                               >
                                 {friend.connectionState === 'friend'
-                                  ? '🤝 Mutual Friend · E2EE Ready'
+                                  ? '🤝 Friend · E2EE Ready'
                                   : friend.connectionState === 'pending_out'
                                     ? '⏳ Friend Request Sent'
                                     : friend.connectionState === 'pending_in'
@@ -6989,8 +7066,15 @@ export const App: React.FC = () => {
                         <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-800">
                           <button
                             type="button"
+                            disabled={!friend.inCircle && friend.connectionState !== 'friend'}
                             onClick={async () => {
                               const nextInCircle = !friend.inCircle;
+                              if (nextInCircle && friend.connectionState !== 'friend') {
+                                notify(
+                                  `Complete a Friend Handshake with ${friend.displayName} before adding them to Your Circle.`
+                                );
+                                return;
+                              }
                               await window.studioApi?.setFriendCircle?.(friend.id, nextInCircle);
                               await refreshStudioData();
                               notify(
@@ -6999,12 +7083,16 @@ export const App: React.FC = () => {
                                   : `Removed ${friend.displayName} from Your Circle.`
                               );
                             }}
-                            className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition ${
+                            className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition disabled:opacity-45 disabled:cursor-not-allowed ${
                               friend.inCircle
                                 ? 'bg-indigo-600/25 border-indigo-500/50 text-indigo-200 hover:bg-indigo-600/35'
                                 : 'bg-slate-800 border-transparent hover:bg-slate-700 text-slate-200'
                             }`}
-                            title="Include this friend in Your Circle (inner circle feed filter)"
+                            title={
+                              !friend.inCircle && friend.connectionState !== 'friend'
+                                ? 'Complete a Friend Handshake first before adding to Your Circle'
+                                : 'Include this friend in Your Circle (inner circle feed filter)'
+                            }
                           >
                             {friend.inCircle ? '★ In Circle' : '☆ Add to Circle'}
                           </button>
@@ -9642,7 +9730,7 @@ export const App: React.FC = () => {
                           Mirrors your signed <strong>public static site</strong> to a second Relay on every publish and
                           publishes it in <code>mirrorUrls</code> / <code>alsoKnownAs</code> so friends&apos; Studios
                           automatically fail over if your primary host goes down (verifying your exact pinned Ed25519 key).
-                          Private <code>.webring-vault</code> backups are never uploaded to public Relays.
+                          Private <code>.circlestudio-vault</code> backups are never uploaded to public Relays.
                         </p>
                       </div>
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -12292,49 +12380,53 @@ git push -u origin main --force`}
                 <div className="space-y-6">
                   <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
                     <div className="border-b border-slate-800 pb-4">
-                      <h3 className="text-xl font-bold">Friends &amp; Your Circle</h3>
+                      <h3 className="text-xl font-bold">Following, Friends &amp; Your Circle</h3>
                       <p className="text-xs text-slate-400 mt-1">
-                        Circle Studio connects you directly to <strong>Friends</strong> whose static sites
-                        you follow, and lets you organize closer connections into <strong>Your Circle</strong>.
+                        Circle Studio organizes your connections into three clear tiers:{' '}
+                        <strong>Following</strong> (public sites you read), <strong>Friends</strong> (people
+                        you&apos;ve completed a two-way handshake with), and <strong>Your Circle</strong> (the
+                        closest Friends you promote to your inner circle).
                       </p>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                       <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-                        <h4 className="font-bold text-sm text-indigo-300">Adding Friends &amp; Direct Sync</h4>
+                        <h4 className="font-bold text-sm text-indigo-300">Following &amp; Direct Sync</h4>
                         <ol className="list-decimal list-inside space-y-1 text-slate-300">
-                          <li>Open <strong>People / Friends</strong> and paste a friend&apos;s site URL.</li>
+                          <li>Open <strong>People</strong> and paste a person&apos;s site URL to follow them.</li>
                           <li>
                             Circle Studio fetches their <code>did.json</code> and signed{' '}
                             <code>manifest.json</code>, pinning their Ed25519 public key locally.
                           </li>
                           <li>
                             Click <strong>Sync All</strong> (or let Auto-Sync run) to pull their latest
-                            signed posts and albums directly into your local Neighborhood Feed.
+                            public posts and albums directly into your local Neighborhood Feed.
                           </li>
                         </ol>
                         <p className="text-slate-400">
-                          Everything is peer-to-peer over static files—no central server sits between you
-                          and your friends. You can mark any friend as <strong>Visible</strong>,{' '}
-                          <strong>Muted</strong>, or <strong>Blocked</strong> at any time.
+                          Everything is peer-to-peer over static files—no central server sits between you.
+                          You can mark anyone as <strong>Visible</strong>, <strong>Muted</strong>, or{' '}
+                          <strong>Blocked</strong> at any time.
                         </p>
                       </div>
 
                       <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-                        <h4 className="font-bold text-sm text-emerald-300">Your Circle &amp; Friends-Only Posts</h4>
+                        <h4 className="font-bold text-sm text-emerald-300">Friends &amp; Your Circle</h4>
                         <ul className="list-disc list-inside space-y-1 text-slate-300">
                           <li>
-                            <strong>Your Circle:</strong> highlight closer friends so their updates and
-                            profiles are always easy to reach without algorithmic ranking.
+                            <strong>Friends:</strong> complete a signed two-way <strong>Friend Handshake</strong>{' '}
+                            so both sides exchange encryption keys and unlock <strong>Friends-Only 🔒</strong>{' '}
+                            end-to-end encrypted posts.
                           </li>
                           <li>
-                            <strong>Mutual Friends:</strong> when both you and a friend list each other,
-                            Circle Studio marks the connection <strong>↔ Mutual</strong>.
+                            <strong>Your Circle:</strong> once someone is a <strong>Friend</strong>, you can
+                            promote them to <strong>★ In Circle</strong> so your closest people are always one
+                            click away in your feed.
                           </li>
                           <li>
                             <strong>Encrypted Friends-Only Feed:</strong> posts marked{' '}
-                            <em>Friends Only</em> are end-to-end encrypted for your mutual friends&apos;
-                            keys before export and are never cross-posted publicly.
+                            <em>Friends Only</em> are encrypted on your computer for your Friends&apos; keys
+                            before export and are never cross-posted publicly.
                           </li>
                         </ul>
                       </div>
@@ -12602,7 +12694,7 @@ git push -u origin main --force`}
                     </div>
                     <div className="space-y-3">
                       <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
-                        <h4 className="font-bold text-sm text-indigo-400">1. Portable Recovery Vault (.webring-vault)</h4>
+                        <h4 className="font-bold text-sm text-indigo-400">1. Portable Recovery Vault (.circlestudio-vault)</h4>
                         <p className="text-xs text-slate-300 leading-relaxed">
                           Exports your persona's SQLite database, Ed25519 signing key, and settings
                           encrypted with <strong>AES-256-GCM</strong> + <strong>scrypt</strong> key

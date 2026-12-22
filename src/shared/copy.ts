@@ -55,7 +55,7 @@ export const STUDIO_COPY = {
   friendsOnly: {
     simple: 'Friends Only 🔒',
     advanced: 'Friends-Only (E2EE)',
-    explain: 'Scrambled with private keys so only mutual friends you have accepted can read it.',
+    explain: 'Scrambled with private keys so only Friends you have completed a handshake with can read it.',
   },
   muteAction: {
     simple: 'Hide from My Feed',
@@ -70,7 +70,7 @@ export const STUDIO_COPY = {
   },
   vaultBackup: {
     simple: 'Account Backup File',
-    advanced: 'Encrypted .webring-vault',
+    advanced: 'Encrypted .circlestudio-vault',
     explain: 'An encrypted backup of your posts, friends, and signature key you can store safely in cloud drive or USB.',
   },
   recoveryPhrase: {

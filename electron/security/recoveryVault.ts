@@ -48,7 +48,7 @@ interface VaultEnvelope extends PortableVaultMeta {
 
 /**
  * Encrypts a persona's SQLite snapshot + Ed25519 keypair into a portable, passphrase-protected
- * `.webring-vault` JSON envelope (AES-256-GCM + scrypt + gzip).
+ * `.circlestudio-vault` JSON envelope (AES-256-GCM + scrypt + gzip).
  * Safe to store in iCloud Drive, Google Drive, OneDrive, or a USB backup.
  */
 export function encryptPortableVault(
@@ -84,14 +84,14 @@ export function encryptPortableVault(
 }
 
 /**
- * Reads unencrypted header metadata from a `.webring-vault` file without needing the passphrase.
+ * Reads unencrypted header metadata from a `.circlestudio-vault` file without needing the passphrase.
  */
 export function inspectPortableVault(rawJson: string): PortableVaultMeta {
   let parsed: Partial<VaultEnvelope>;
   try {
     parsed = JSON.parse(rawJson) as Partial<VaultEnvelope>;
   } catch {
-    throw new Error('This file is not a valid Webring Recovery Vault (.webring-vault).');
+    throw new Error('This file is not a valid Circle Studio Recovery Vault (.circlestudio-vault).');
   }
   if (parsed.format !== VAULT_FORMAT || !parsed.kdf || !parsed.cipher || typeof parsed.payload !== 'string') {
     throw new Error('Unsupported or corrupted Webring Recovery Vault format.');
@@ -109,7 +109,7 @@ export function inspectPortableVault(rawJson: string): PortableVaultMeta {
 }
 
 /**
- * Decrypts and authenticates a `.webring-vault` envelope with the user's passphrase.
+ * Decrypts and authenticates a `.circlestudio-vault` envelope with the user's passphrase.
  */
 export function decryptPortableVault(
   rawJson: string,

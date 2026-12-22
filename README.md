@@ -20,7 +20,7 @@ The result is somewhere between:
 ...without requiring a central server, platform account, algorithmic feed, or permanent online service.
 
 > [!WARNING]
-> **Circle Studio is in active development.** Features, data formats and published file layouts may change between versions without migration paths, and some parts are untested outside the developer's machine. Use encrypted `.webring-vault` backups and 12/24-word recovery phrases to protect anything you care about.
+> **Circle Studio is in active development.** Features, data formats and published file layouts may change between versions without migration paths, and some parts are untested outside the developer's machine. Use encrypted `.circlestudio-vault` backups and 12/24-word recovery phrases to protect anything you care about.
 
 ## A Different Model
 
@@ -32,7 +32,7 @@ Most social platforms work like this:
 
 Circle Studio works differently:
 - **You own the data** — local SQLite database, private memory notes, saved bookmarks, and feed preferences live on your machine
-- **You own the identity** — a [`did:web`](https://w3c-ccg.github.io/did-method-web/) backed by an Ed25519 key in your OS keychain (with 12/24-word seed phrases, `.webring-vault`, and M-of-N Social Recovery)
+- **You own the identity** — a [`did:web`](https://w3c-ccg.github.io/did-method-web/) backed by an Ed25519 key in your OS keychain (with 12/24-word seed phrases, `.circlestudio-vault`, and M-of-N Social Recovery)
 - **You host the artifacts** — publishing emits signed static files (`HTML`, `JSON`, media, `/.well-known/did.json`, and optional `/llms.txt`) for GitHub Pages, SFTP/FTP, a blind Community Relay, or your own server
 - **Relationships emerge through synchronization** — when you sync, your local copy of the network is rebuilt from the people and communities you choose to follow
 
@@ -81,7 +81,7 @@ Your social history, knowledge, and identity remain yours regardless of which AI
 - **Workspaces & Multi-Column Site Structures:** 0-or-more M:N **Workspaces** with workspace-scoped MCP tokens, plus customizable multi-column profile layouts
 - **Communities & Opt-In Webring Kiosk:** join private-by-default `webring-hub-php` communities (with 3-tier `private`/`members`/`public` visibility), browse Sister Communities, surf opted-in members via `Prev / Random / Next`, and emit a zero-JS `<nav class="community-bar">` on public opt-in profiles
 - **Blind Community Relay hosting:** 1-click quick-pick onboarding onto any `webring-hub-php` Relay (a dumb static file store for your locally Ed25519-signed site — zero GitHub/DNS required)
-- **Zero-backend identity recovery:** 12/24-word Ed25519 recovery seed phrases (offered right in onboarding), AES-256-GCM `.webring-vault` portable backups (SQLite + keys, safe for iCloud/Google Drive), and **M-of-N Social Recovery** with trusted Guardians
+- **Zero-backend identity recovery:** 12/24-word Ed25519 recovery seed phrases (offered right in onboarding), AES-256-GCM `.circlestudio-vault` portable backups (SQLite + keys, safe for iCloud/Google Drive), and **M-of-N Social Recovery** with trusted Guardians
 - **Client-side federation:** direct Electron XRPC cross-posting & reply ingestion for **Bluesky (AT Protocol)** and local RSA-2048 HTTP-Signature **ActivityPub / Fediverse** delivery paired with a strictly passive Hub holding mailbox (`ap-mailbox`) and federated post deletion
 - **Cross-Platform Pre-Built Releases:** Automated GitHub Actions builds for **macOS** (`arm64` + `x64`), **Windows**, and **Linux** (with `SHA256SUMS.txt`)
 - Multiple **personas**, fully separated from one another
@@ -139,7 +139,7 @@ The first launch creates an empty primary persona. Start by setting your site's 
    - **SFTP / FTP or Local Folder:** connect your own web host or export folder.
 3. **Publish:** your site is built, signed with your Ed25519 key, and uploaded.
 4. **Going live:** Studio checks that your site is reachable and signed with your key.
-5. **What's next:** Publish vs Sync, adding friends to **Friends & Circle**, joining **Communities**, an optional one-click schedule, and optional **12-word recovery phrase / `.webring-vault` key backup**.
+5. **What's next:** Publish vs Sync, adding friends to **Friends & Circle**, joining **Communities**, an optional one-click schedule, and optional **12-word recovery phrase / `.circlestudio-vault` key backup**.
 
 You can close the wizard at any point and continue later from **Start setup** in the banner, or from the **Setup & Health** card on the Publish tab. That card stays useful afterwards: it flags a broken connection, a site address mismatch, or a site that's down.
 
@@ -199,7 +199,7 @@ A persona is a separate online identity: its own SQLite database, Ed25519 key, `
 #### Changing & recovering your signing key
 
 - **Planned change:** **Rotate Signing Key…** in **Profile & Identity** makes a new key and has the old key sign a *rotation certificate* for it. The certificate is published in `did.json` and `manifest.json`, so after your next publish, friends move to the new key at their next sync with no warning. A certificate the old key didn't sign is ignored, and the friend still sees a key-changed warning.
-- **Portable Recovery Vault (`.webring-vault`):** In **Identity & Recovery**, export an AES-256-GCM + `scrypt` passphrase-encrypted vault containing your persona's SQLite database, Ed25519 key, and settings to migrate cleanly to a new computer or keep an offline backup.
+- **Portable Recovery Vault (`.circlestudio-vault`):** In **Identity & Recovery**, export an AES-256-GCM + `scrypt` passphrase-encrypted vault containing your persona's SQLite database, Ed25519 key, and settings to migrate cleanly to a new computer or keep an offline backup.
 - **12 / 24-word Ed25519 Seed Phrase:** Deterministically derive your Ed25519 signing key from a paper-friendly recovery phrase so you can always re-prove control of your `did:web` without relying on a cloud account.
 - **M-of-N Social Recovery (Trusted Guardians):** Designate *N* trusted friends as Guardians with a threshold *M* (e.g. 2-of-3). Your signed `SocialRecoveryPolicy` is published in `did.json`. If you ever lose both your device and seed phrase, collecting *M* signed Guardian co-signatures creates a `SocialRecoveryCertificate` that peers and Webring Hubs accept automatically — preventing both permanent lockout and any single Guardian from taking over your identity.
 - **Lost key without backup or Guardians:** if the keychain entry is lost and you have no vault, seed phrase, or Social Recovery policy, you'd need a new key and friends would see a key-changed warning.
