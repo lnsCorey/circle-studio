@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import pkg from '../../package.json';
 import { copyToClipboard } from './clipboard';
 import {
   AlbumDisplay,
@@ -4540,11 +4541,19 @@ export const App: React.FC = () => {
             </button>
             <div className="min-w-0">
               <h1 className="font-extrabold text-sm tracking-tight leading-tight">Circle Studio</h1>
-              <p className="text-[10px] text-slate-400 truncate">Local SQLite • Static JSON v{WEBRING_SCHEMA_VERSION}</p>
+              <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                <span className="text-[10px] font-mono text-slate-300">v{pkg.version}</span>
+                {/-rc\b/i.test(pkg.version) && (
+                  <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-rose-500/20 border border-rose-500/50 text-rose-300 leading-none">
+                    Release Candidate
+                  </span>
+                )}
+              </div>
+              <p className="text-[10px] text-slate-400 truncate mt-0.5">Local SQLite • Static JSON</p>
               <button
                 type="button"
                 onClick={() => {
-                  const url = 'https://github.com/lnsCorey/webring-studio/issues';
+                  const url = 'https://github.com/lnsCorey/circle-studio/issues';
                   if (window.studioApi?.openExternal) {
                     void window.studioApi.openExternal(url);
                   } else {
