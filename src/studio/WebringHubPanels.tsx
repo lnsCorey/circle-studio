@@ -15,6 +15,7 @@ export interface WebringHubView {
   addedAt: string;
   listMe: boolean;
   state: 'not-listed' | 'listed' | 'blocked' | 'key-changed' | 'error';
+  membership?: 'none' | 'pending' | 'member' | 'rejected' | 'removed';
   pingEnabled?: boolean;
   lastListedAt?: string;
   lastPingAt?: string;
@@ -310,7 +311,10 @@ export function WebringHubListingsPanel(props: {
       ) : (
         <ul className="space-y-2">
           {webringHubs.map((d) => {
-            const state = STATE_LABELS[d.state] || STATE_LABELS.error;
+            const state =
+              d.state === 'not-listed' && d.membership === 'pending'
+                ? { label: 'Pending approval', className: 'bg-amber-500/20 text-amber-300' }
+                : STATE_LABELS[d.state] || STATE_LABELS.error;
             return (
               <li key={d.url} className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -358,8 +362,12 @@ export function WebringHubListingsPanel(props: {
                         onChange={(e) => {
                           const listed = e.target.checked;
                           void run(d.url, async () => {
-                            await api.setWebringHubListed(d.url, listed);
-                            notify(listed ? `Your site is listed in ${d.title}.` : `Your listing was removed from ${d.title}.`);
+                            const updated = await api.setWebringHubListed(d.url, listed);
+                            if (listed && updated?.membership === 'pending') {
+                              notify(`Signed join request sent to ${d.title} (pending operator approval).`);
+                            } else {
+                              notify(listed ? `Your site is listed in ${d.title}.` : `Your listing was removed from ${d.title}.`);
+                            }
                           });
                         }}
                         className="accent-indigo-500"
