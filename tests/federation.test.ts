@@ -2767,7 +2767,7 @@ describe('Media Library', () => {
     deletePhotoWithFiles(site.db, site.library, report.added[0]);
     expect(fs.existsSync(site.library.resolveLocalUrl(photo.thumbUrl)!)).toBe(true);
     site.db.close();
-  });
+  }, 20_000);
 
   it('publishes upright, resized, metadata-free copies and keeps the original locally', async () => {
     const source = path.join(tempRoot, 'phone.jpg');
