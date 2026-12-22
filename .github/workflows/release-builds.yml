@@ -50,6 +50,7 @@ jobs:
   build:
     name: Package (${{ matrix.label }})
     needs: test
+    environment: Circle Studio
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
