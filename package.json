@@ -1,6 +1,6 @@
 {
   "name": "circle-studio",
-  "version": "1.0.0-rc.5",
+  "version": "1.0.0-rc.6",
   "author": "Corey Lines",
   "license": "Apache-2.0",
   "description": "Self-contained federated personal profile & circle studio with static JSON generation and ATProto did:web identity",
