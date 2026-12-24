@@ -86,14 +86,14 @@ npm run dist:linux
 
 Outputs in `release/`:
 - `Circle Studio-<version>.AppImage` — universal single-file executable (works on most distros, including **Omarchy**, Arch, Fedora, Ubuntu).
-- `webring-studio_<version>_amd64.deb` — Debian / Ubuntu package (`sudo apt install ./release/webring-studio_*.deb`).
-- `webring-studio-<version>.pacman` — native Arch Linux / **Omarchy** package (`sudo pacman -U ./release/webring-studio-*.pacman`).
+- `circle-studio_<version>_amd64.deb` — Debian / Ubuntu package (`sudo apt install ./release/circle-studio_*.deb`).
+- `circle-studio-<version>.pacman` — native Arch Linux / **Omarchy** package (`sudo pacman -U ./release/circle-studio-*.pacman`).
 
 #### Notes for Omarchy / Arch Linux (Hyprland / Wayland)
 
 - **Installing the native package:**
   ```bash
-  sudo pacman -U ./release/webring-studio-*.pacman
+  sudo pacman -U ./release/circle-studio-*.pacman
   ```
 - **Or running the AppImage directly:**
   ```bash
@@ -103,7 +103,7 @@ Outputs in `release/`:
   If FUSE 2 isn't installed on Arch/Omarchy, either install `fuse2` or run with `--appimage-extract-and-run`.
 - **Native Wayland (Hyprland):** Launch with Wayland auto-detection for crisp HiDPI scaling on Hyprland:
   ```bash
-  ELECTRON_OZONE_PLATFORM_HINT=auto webring-studio
+  ELECTRON_OZONE_PLATFORM_HINT=auto circle-studio
   ```
   *(You can also add `--ozone-platform-hint=auto` to `~/.config/electron-flags.conf`.)*
 - **Keyring / Secret Service:** Studio encrypts your signing keys and publish credentials via `libsecret` (e.g. `gnome-keyring`). If your session has no Secret Service daemon running, Studio will notify you before saving any secrets.
