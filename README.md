@@ -121,9 +121,9 @@ Studio opens with a short splash (under 3 seconds) while it starts up. It's skip
 
 The first launch creates an empty primary persona. Start by setting your site's address and name in **Profile & Identity**. Your data lives in the app's data folder:
 
-- macOS: `~/Library/Application Support/webring-studio`
-- Windows: `%APPDATA%\webring-studio`
-- Linux: `~/.config/webring-studio`
+- macOS: `~/Library/Application Support/circle-studio`
+- Windows: `%APPDATA%\circle-studio`
+- Linux: `~/.config/circle-studio`
 
 **Troubleshooting**
 
@@ -383,7 +383,7 @@ While Studio is open, it serves MCP on `127.0.0.1` with a fixed port. This is th
 - In the **AI Agent (MCP)** tab, click **Copy config** (a JSON block for clients that take one) or **Copy Claude Code command**. For Claude Code that's:
 
   ```bash
-  claude mcp add --transport http webring-studio http://127.0.0.1:<port>/mcp --header "Authorization: Bearer <token>"
+  claude mcp add --transport http circle-studio http://127.0.0.1:<port>/mcp --header "Authorization: Bearer <token>"
   ```
 
 - Any other client: add a Streamable HTTP server at `http://127.0.0.1:<port>/mcp` and send the header `Authorization: Bearer <token>` with every request.

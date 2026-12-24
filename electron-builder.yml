@@ -1,4 +1,4 @@
-appId: org.webring.studio
+appId: tech.circlestudio.app
 productName: Circle Studio
 copyright: Copyright © 2026 Corey Lines
 # All runtime dependencies work in pure JS (ssh2's optional cpu-features native addon is not needed),
@@ -89,3 +89,11 @@ linux:
     - target: pacman
       arch:
         - x64
+
+deb:
+  packageName: circle-studio
+  artifactName: "circle-studio_${version}_${arch}.${ext}"
+
+pacman:
+  packageName: circle-studio
+  artifactName: "circle-studio-${version}.${ext}"
